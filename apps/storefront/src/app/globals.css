@@ -25,12 +25,10 @@ body {
   padding: 0;
 }
 
-/* Touch targets must be >= 44px on mobile viewports */
+/* Touch targets must be >= 44px on mobile viewports for primary navigation and CTAs */
 @media (max-width: 768px) {
-  button, a, input, select {
+  button:not(.icon-btn), a:not(.icon-btn), input, select {
     min-height: 44px;
-    display: inline-flex;
-    align-items: center;
   }
 }
 

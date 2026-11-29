@@ -20,6 +20,7 @@ const config: Config = {
       },
       fontFamily: {
         display: ['var(--font-manrope)', 'sans-serif'],
+        serif: ['var(--font-playfair)', 'Georgia', 'serif'],
         body: ['var(--font-inter)', 'sans-serif'],
         price: ['var(--font-inter)', 'sans-serif'],
       },

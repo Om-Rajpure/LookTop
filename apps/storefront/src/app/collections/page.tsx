@@ -28,7 +28,7 @@ export default function AllCollectionsPage() {
           const cardMeta = CATEGORY_CARDS.find((c) => c.handle === cat.handle);
           const image =
             cardMeta?.image ||
-            'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80';
+            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80';
 
           return (
             <Link

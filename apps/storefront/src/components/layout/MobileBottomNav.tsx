@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Grid, Search, Heart, ShoppingBag } from 'lucide-react';
+import { Home, LayoutGrid, Heart, ShoppingBag, User } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 
 export default function MobileBottomNav() {
@@ -17,12 +17,12 @@ export default function MobileBottomNav() {
 
   const navLinks = [
     { label: 'Home', href: '/', icon: Home },
-    { label: 'Shop', href: '/collections', icon: Grid },
+    { label: 'Shop', href: '/collections', icon: LayoutGrid },
     { label: 'Wishlist', href: '/wishlist', icon: Heart },
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-looktop-ivory/95 backdrop-blur-md border-t border-looktop-stone md:hidden">
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-looktop-stone/70 md:hidden">
       <div className="flex items-center justify-around h-16 px-2">
         {navLinks.map((link) => {
           const Icon = link.icon;
@@ -32,32 +32,43 @@ export default function MobileBottomNav() {
               key={link.label}
               href={link.href}
               className={`flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] transition-colors ${
-                isActive ? 'text-looktop-champagne font-semibold' : 'text-looktop-slate'
+                isActive ? 'text-looktop-black font-bold' : 'text-gray-500 hover:text-looktop-black'
               }`}
             >
-              <Icon className="w-5 h-5 mb-1" />
+              <Icon className="w-5 h-5 mb-1" strokeWidth={isActive ? 2 : 1.5} />
               <span className="text-[10px] tracking-tight">{link.label}</span>
             </Link>
           );
         })}
 
-        {/* Bag Button with badge */}
+        {/* Cart Bag Button with Count Badge */}
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className="flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] text-looktop-slate relative hover:text-looktop-champagne transition-colors"
+          className="flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] text-gray-500 hover:text-looktop-black transition-colors"
           aria-label="Open Cart"
         >
           <div className="relative">
-            <ShoppingBag className="w-5 h-5 mb-1" />
+            <ShoppingBag className="w-5 h-5 mb-1" strokeWidth={1.5} />
             {itemCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 bg-looktop-black text-looktop-ivory text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-2 bg-looktop-black text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                 {itemCount}
               </span>
             )}
           </div>
-          <span className="text-[10px] tracking-tight">Bag</span>
+          <span className="text-[10px] tracking-tight">Cart</span>
         </button>
+
+        {/* Account Link */}
+        <Link
+          href="/account"
+          className={`flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] transition-colors ${
+            pathname === '/account' ? 'text-looktop-black font-bold' : 'text-gray-500 hover:text-looktop-black'
+          }`}
+        >
+          <User className="w-5 h-5 mb-1" strokeWidth={pathname === '/account' ? 2 : 1.5} />
+          <span className="text-[10px] tracking-tight">Account</span>
+        </Link>
       </div>
     </div>
   );
