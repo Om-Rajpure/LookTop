@@ -1,0 +1,9 @@
+node_modules
+.next
+.medusa
+dist
+build
+coverage
+*.min.js
+Reference
+Reference docs

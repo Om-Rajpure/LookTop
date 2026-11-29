@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+
+# Environment & Secrets (NEVER commit secrets)
+.env
+.env.*
+!.env.template
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Next.js build outputs
+apps/storefront/.next/
+apps/storefront/out/
+apps/storefront/build/
+
+# Medusa build outputs & uploads
+apps/backend/.medusa/
+apps/backend/dist/
+apps/backend/build/
+apps/backend/uploads/
+uploads/
+dist/
+packages/*/dist/
+
+# TypeScript & Cache
+*.tsbuildinfo
+.turbo/
+.cache/
+.eslintcache
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Temporary and local scratch files
+scratch/
+tmp/

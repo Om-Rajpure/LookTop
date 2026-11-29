@@ -1,0 +1,26 @@
+{
+  "name": "looktop-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LookTop — Premium India-First Fashion & Lifestyle E-Commerce Platform",
+  "packageManager": "pnpm@12.10.1",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:backend": "pnpm --filter @looktop/backend dev",
+    "dev:storefront": "pnpm --filter @looktop/storefront dev",
+    "build": "pnpm --recursive --filter \"./packages/*\" --filter \"./apps/*\" build",
+    "build:backend": "pnpm --filter @looktop/backend build",
+    "build:storefront": "pnpm --filter @looktop/storefront build",
+    "lint": "pnpm --recursive lint",
+    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\"",
+    "test": "pnpm --recursive test"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  }
+}
