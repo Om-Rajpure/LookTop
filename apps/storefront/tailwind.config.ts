@@ -10,12 +10,18 @@ const config: Config = {
     extend: {
       colors: {
         looktop: {
-          black: '#171717',
+          orange: '#FF6B00',
+          'orange-hover': '#E55F00',
+          'orange-light': '#FFF4ED',
+          black: '#111114',
+          dark: '#0D0D10',
           ivory: '#F4F1EB',
-          champagne: '#C5A46D',
+          champagne: '#FF6B00',
+          beige: '#F3ECE4',
           stone: '#E7E3DC',
           white: '#FFFFFF',
           slate: '#656565',
+          'card-gray': '#F6F6F8',
         },
       },
       fontFamily: {

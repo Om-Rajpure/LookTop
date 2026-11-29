@@ -14,10 +14,14 @@ export default function DashboardTopBar() {
       {/* Brand & Context Logo */}
       <div className="flex items-center space-x-3">
         <Link href="/dashboard" className="flex items-center space-x-2">
-          <span className="font-display text-xl font-extrabold tracking-tight text-looktop-black">
-            LOOKTOP
-          </span>
-          <span className="text-[10px] uppercase font-bold tracking-widest bg-looktop-black text-looktop-ivory px-2 py-0.5 rounded">
+          <div className="relative h-7 w-28 flex items-center">
+            <img
+              src="/images/logo/looktop-header-light.png"
+              alt="LookTop Official Logo"
+              className="h-6 w-auto object-contain"
+            />
+          </div>
+          <span className="text-[10px] uppercase font-bold tracking-widest bg-looktop-orange text-white px-2 py-0.5 rounded">
             Dashboard
           </span>
         </Link>

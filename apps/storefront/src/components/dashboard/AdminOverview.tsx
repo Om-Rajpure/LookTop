@@ -14,6 +14,7 @@ import {
   Upload,
   Check,
   Lock,
+  Layers,
 } from 'lucide-react';
 
 export default function AdminOverview() {
@@ -49,42 +50,42 @@ export default function AdminOverview() {
         </div>
       </div>
 
-      {/* Top Business Metrics */}
+      {/* Top Business Metrics (Matching Screen 12 Dashboard in Master Design) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-looktop-white p-5 rounded-xl border border-looktop-stone shadow-sm">
-          <div className="flex justify-between items-center text-looktop-slate mb-2">
-            <span className="text-xs font-medium">Gross Revenue (MTD)</span>
-            <TrendingUp className="w-4 h-4 text-green-700" />
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-2xs">
+          <div className="flex justify-between items-center text-stone-500 mb-2">
+            <span className="text-xs font-semibold">Total Orders</span>
+            <ShoppingBag className="w-4 h-4 text-looktop-orange" />
           </div>
-          <p className="text-2xl font-display font-bold text-looktop-black">₹4,82,450</p>
-          <p className="text-[11px] text-green-700 font-medium mt-1">+18.4% vs last month</p>
+          <p className="text-2xl font-display font-bold text-looktop-black">1,248</p>
+          <p className="text-[11px] text-green-700 font-bold mt-1">+12% vs last month</p>
         </div>
 
-        <div className="bg-looktop-white p-5 rounded-xl border border-looktop-stone shadow-sm">
-          <div className="flex justify-between items-center text-looktop-slate mb-2">
-            <span className="text-xs font-medium">Orders Count</span>
-            <ShoppingBag className="w-4 h-4 text-looktop-champagne" />
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-2xs">
+          <div className="flex justify-between items-center text-stone-500 mb-2">
+            <span className="text-xs font-semibold">Revenue</span>
+            <TrendingUp className="w-4 h-4 text-green-600" />
           </div>
-          <p className="text-2xl font-display font-bold text-looktop-black">286</p>
-          <p className="text-[11px] text-looktop-slate mt-1">Average Order Value: ₹1,686</p>
+          <p className="text-2xl font-display font-bold text-looktop-black">₹7,89,540</p>
+          <p className="text-[11px] text-green-700 font-bold mt-1">+18% vs last month</p>
         </div>
 
-        <div className="bg-looktop-white p-5 rounded-xl border border-looktop-stone shadow-sm">
-          <div className="flex justify-between items-center text-looktop-slate mb-2">
-            <span className="text-xs font-medium">Prepaid Share</span>
-            <CreditCard className="w-4 h-4 text-sky-700" />
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-2xs">
+          <div className="flex justify-between items-center text-stone-500 mb-2">
+            <span className="text-xs font-semibold">Pending Orders</span>
+            <Layers className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="text-2xl font-display font-bold text-looktop-black">64.2%</p>
-          <p className="text-[11px] text-green-700 font-medium mt-1">Controlled COD: 35.8%</p>
+          <p className="text-2xl font-display font-bold text-looktop-black">92</p>
+          <p className="text-[11px] text-amber-600 font-bold mt-1">Ready for packing</p>
         </div>
 
-        <div className="bg-looktop-white p-5 rounded-xl border border-looktop-stone shadow-sm">
-          <div className="flex justify-between items-center text-looktop-slate mb-2">
-            <span className="text-xs font-medium">RTO Rate</span>
-            <ShieldAlert className="w-4 h-4 text-amber-600" />
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-2xs">
+          <div className="flex justify-between items-center text-stone-500 mb-2">
+            <span className="text-xs font-semibold">Support Tickets</span>
+            <ShieldAlert className="w-4 h-4 text-sky-600" />
           </div>
-          <p className="text-2xl font-display font-bold text-looktop-black">8.4%</p>
-          <p className="text-[11px] text-green-700 font-medium mt-1">Well below 25% industry norm</p>
+          <p className="text-2xl font-display font-bold text-looktop-black">27</p>
+          <p className="text-[11px] text-sky-700 font-bold mt-1">SLA compliant &lt; 2 hrs</p>
         </div>
       </div>
 

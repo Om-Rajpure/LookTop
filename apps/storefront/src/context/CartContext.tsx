@@ -38,8 +38,47 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const INITIAL_CART_ITEMS: CartItem[] = [
+  {
+    id: 'cart-1',
+    variantId: 'var-fossil-silver',
+    title: 'Fossil Chronograph Watch',
+    variantTitle: 'Silver Black',
+    handle: 'fossil-chronograph-mens-watch',
+    category: 'watches',
+    price: 12999,
+    originalPrice: 16999,
+    image: '/images/extracted/cart-item-watch.png',
+    quantity: 1,
+  },
+  {
+    id: 'cart-2',
+    variantId: 'var-rayban-black',
+    title: 'Ray-Ban Wayfarer',
+    variantTitle: 'Black',
+    handle: 'rayban-wayfarer-classic',
+    category: 'sunglasses',
+    price: 5499,
+    originalPrice: 6999,
+    image: '/images/extracted/cart-item-sunglasses.png',
+    quantity: 1,
+  },
+  {
+    id: 'cart-3',
+    variantId: 'var-hoodie-l',
+    title: 'Classic Hoodie',
+    variantTitle: 'Black • L',
+    handle: 'classic-heavyweight-hoodie-black',
+    category: 'hoodies',
+    price: 1999,
+    originalPrice: 2499,
+    image: '/images/extracted/cart-item-hoodie.png',
+    quantity: 1,
+  },
+];
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(INITIAL_CART_ITEMS);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCodSelected, setIsCodSelected] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
@@ -49,7 +88,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const saved = localStorage.getItem('looktop_cart');
       if (saved) {
-        setItems(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setItems(parsed);
+        }
       }
     } catch (e) {
       console.warn('Failed to load cart from localStorage:', e);

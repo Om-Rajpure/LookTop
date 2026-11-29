@@ -17,42 +17,36 @@ import {
 const CATEGORY_ITEMS = [
   {
     name: 'Watches',
-    shortName: 'Watches',
     handle: 'watches',
     image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=150&q=80',
   },
   {
     name: 'Sunglasses',
-    shortName: 'Sunglasses',
     handle: 'sunglasses',
     image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=150&q=80',
   },
   {
     name: 'Belts',
-    shortName: 'Belts',
     handle: 'belts',
     image: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=150&q=80',
   },
   {
     name: 'Purses',
-    shortName: 'Purses',
     handle: 'purses',
     image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=150&q=80',
   },
   {
     name: 'Hoodies',
-    shortName: 'Hoodies',
     handle: 'hoodies',
     image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=150&q=80',
   },
   {
     name: 'Sports Shoes',
-    shortName: 'Sports Shoes',
     handle: 'sports-shoes',
     image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=300&q=80',
     circleImage: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=150&q=80',
@@ -62,29 +56,49 @@ const CATEGORY_ITEMS = [
 export default function HomePage() {
   const { addItem } = useCart();
 
-  // Exact 3 trending items from reference mockup: Watch, Sunglasses, Hoodie
-  const watchItem = FEATURED_PRODUCTS.find((p) => p.category === 'Watches') || FEATURED_PRODUCTS[0];
-  const sunglassesItem = FEATURED_PRODUCTS.find((p) => p.category === 'Sunglasses') || FEATURED_PRODUCTS[3];
-  const hoodieItem = FEATURED_PRODUCTS.find((p) => p.category === 'Hoodies') || FEATURED_PRODUCTS[12];
-
+  // Curated items from reference mockup with exact pricing and discount badges
   const trendingItems = [
     {
-      ...watchItem,
-      displayImage: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=400&q=80',
+      id: 'prod_watch_01',
+      variantId: 'var_watch_01_fossil',
+      title: "Fossil Chronograph Men's Watch",
+      handle: 'heritage-minimalist-chronograph-watch',
+      category: 'Watches',
+      price: 12999,
+      originalPrice: 16999,
+      discount: '23% OFF',
+      image: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=400&q=80',
+      variantTitle: 'Silver Black Stainless Steel',
     },
     {
-      ...sunglassesItem,
-      displayImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=400&q=80',
+      id: 'prod_sunglasses_01',
+      variantId: 'var_sunglasses_01_rayban',
+      title: "Ray-Ban Wayfarer Classic",
+      handle: 'milano-acetate-square-sunglasses',
+      category: 'Sunglasses',
+      price: 5499,
+      originalPrice: 6999,
+      discount: '18% OFF',
+      image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=400&q=80',
+      variantTitle: 'Black Matte / UV400 Polarized',
     },
     {
-      ...hoodieItem,
-      displayImage: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=400&q=80',
+      id: 'prod_hoodie_01',
+      variantId: 'var_hoodie_01_classic',
+      title: 'Classic Heavyweight Hoodie',
+      handle: 'heavyweight-loopback-terry-hoodie',
+      category: 'Hoodies',
+      price: 1999,
+      originalPrice: 2499,
+      discount: '20% OFF',
+      image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=400&q=80',
+      variantTitle: 'Washed Charcoal Black / Relaxed Fit',
     },
   ];
 
   return (
     <div className="space-y-4 sm:space-y-7 pb-6 sm:pb-12 bg-white overflow-x-hidden">
-      {/* 1. Hero Luxury Banner / Carousel (Exact dark hero from reference mockup) */}
+      {/* 1. Hero Luxury Banner (Screen 2 Home from Master Design) */}
       <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-2 sm:pt-4">
         <div className="relative bg-[#0d0d10] text-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-md">
           <div className="grid grid-cols-12 items-center min-h-[210px] sm:min-h-[320px] lg:min-h-[380px] p-4 sm:p-8 lg:p-10 relative">
@@ -102,7 +116,7 @@ export default function HomePage() {
               <div className="pt-2 sm:pt-3">
                 <Link
                   href="/collections/watches"
-                  className="inline-flex items-center space-x-1.5 border border-white/80 rounded-md sm:rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-white hover:bg-white hover:text-black transition-colors"
+                  className="inline-flex items-center space-x-1.5 border border-white/80 rounded-md sm:rounded-lg px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-white hover:bg-looktop-orange hover:border-looktop-orange transition-all"
                 >
                   <span>Shop Watches</span>
                   <span className="text-xs">→</span>
@@ -126,7 +140,7 @@ export default function HomePage() {
 
             {/* Carousel Pagination Dots */}
             <div className="absolute bottom-2.5 left-0 right-0 flex items-center justify-center space-x-1.5 z-20">
-              <span className="w-4 h-1 bg-white rounded-full transition-all"></span>
+              <span className="w-4 h-1 bg-looktop-orange rounded-full transition-all"></span>
               <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
               <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
               <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
@@ -135,7 +149,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. Circular Category Icons Row (Exact 6 rounded circle avatars from mockup) */}
+      {/* 2. Circular Category Icons Row (Exact 6 rounded circle avatars) */}
       <section className="px-3 max-w-7xl mx-auto">
         <div className="grid grid-cols-6 gap-1 w-full text-center">
           {CATEGORY_ITEMS.map((cat) => (
@@ -145,7 +159,7 @@ export default function HomePage() {
               className="flex flex-col items-center group cursor-pointer"
             >
               {/* Circle Avatar */}
-              <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto rounded-full bg-[#f2f2f4] p-1 flex items-center justify-center overflow-hidden border border-stone-200/50 group-hover:border-looktop-black transition-all shadow-2xs group-hover:scale-105">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto rounded-full bg-[#f2f2f4] p-1 flex items-center justify-center overflow-hidden border border-stone-200/50 group-hover:border-looktop-orange transition-all shadow-2xs group-hover:scale-105">
                 <div className="relative w-full h-full rounded-full overflow-hidden">
                   <Image
                     src={cat.circleImage}
@@ -157,8 +171,8 @@ export default function HomePage() {
                   />
                 </div>
               </div>
-              {/* Text Label - Multi-line if needed so it never truncates */}
-              <span className="text-[9px] sm:text-xs font-semibold text-looktop-black mt-1 leading-tight group-hover:text-looktop-champagne transition-colors block text-center">
+              {/* Text Label */}
+              <span className="text-[9px] sm:text-xs font-semibold text-looktop-black mt-1 leading-tight group-hover:text-looktop-orange transition-colors block text-center">
                 {cat.name === 'Sports Shoes' ? (
                   <>
                     Sports<br />Shoes
@@ -172,7 +186,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. "Shop by Category" Section (Exact 2-Column Warm Beige Cards from mockup) */}
+      {/* 3. "Shop by Category" Section (Exact 2-Column Warm Beige Cards) */}
       <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-2">
         {/* Section Header */}
         <div className="flex items-center justify-between">
@@ -181,7 +195,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/collections"
-            className="text-xs font-semibold text-looktop-black hover:text-looktop-champagne flex items-center transition-colors"
+            className="text-xs font-semibold text-looktop-black hover:text-looktop-orange flex items-center transition-colors"
           >
             <span>View All</span>
             <span className="ml-1 text-xs">→</span>
@@ -194,14 +208,14 @@ export default function HomePage() {
             <Link
               key={cat.handle}
               href={`/collections/${cat.handle}`}
-              className="bg-[#f3ece4] rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between h-20 sm:h-24 group hover:shadow-xs transition-all relative overflow-hidden border border-stone-200/40"
+              className="bg-looktop-beige rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between h-20 sm:h-24 group hover:shadow-xs transition-all relative overflow-hidden border border-stone-200/40"
             >
               {/* Category Name & Arrow */}
               <div className="z-10 flex items-center space-x-1 pl-1">
-                <span className="text-xs sm:text-sm font-bold text-looktop-black group-hover:text-looktop-champagne transition-colors leading-tight">
+                <span className="text-xs sm:text-sm font-bold text-looktop-black group-hover:text-looktop-orange transition-colors leading-tight">
                   {cat.name}
                 </span>
-                <span className="text-xs font-bold text-looktop-black group-hover:translate-x-0.5 transition-transform">
+                <span className="text-xs font-bold text-looktop-black group-hover:text-looktop-orange group-hover:translate-x-0.5 transition-transform">
                   →
                 </span>
               </div>
@@ -232,7 +246,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/collections"
-            className="text-xs font-semibold text-looktop-black hover:text-looktop-champagne flex items-center transition-colors"
+            className="text-xs font-semibold text-looktop-black hover:text-looktop-orange flex items-center transition-colors"
           >
             <span>View All</span>
             <span className="ml-1 text-xs">→</span>
@@ -249,7 +263,7 @@ export default function HomePage() {
               {/* Image Container with Exact Circular Heart in Top Right */}
               <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-white mb-1.5">
                 <Image
-                  src={product.displayImage}
+                  src={product.image}
                   alt={product.title}
                   fill
                   className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
@@ -266,21 +280,26 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {/* Title & Price */}
+              {/* Title, Price & Discount Badge */}
               <div className="space-y-0.5">
                 <Link
                   href={`/products/${product.handle}`}
-                  className="font-medium text-[11px] sm:text-xs text-looktop-black line-clamp-1 hover:text-looktop-champagne transition-colors block"
+                  className="font-medium text-[11px] sm:text-xs text-looktop-black line-clamp-1 hover:text-looktop-orange transition-colors block"
                 >
                   {product.title}
                 </Link>
-                <div className="flex items-baseline space-x-1">
+                <div className="flex flex-wrap items-baseline gap-1">
                   <span className="text-[11px] sm:text-xs font-extrabold text-looktop-black font-price">
                     ₹{product.price.toLocaleString('en-IN')}
                   </span>
                   {product.originalPrice && (
                     <span className="text-[9px] text-gray-400 line-through font-price">
                       ₹{product.originalPrice.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                  {product.discount && (
+                    <span className="text-[8px] font-bold text-red-600 bg-red-50 px-1 rounded">
+                      {product.discount}
                     </span>
                   )}
                 </div>
@@ -294,21 +313,21 @@ export default function HomePage() {
       <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-2">
         <div className="bg-[#faf9f6] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 border border-stone-200/60 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-looktop-black">
           <div className="flex items-center space-x-2">
-            <ShieldCheck className="w-4 h-4 text-looktop-champagne flex-shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-looktop-orange flex-shrink-0" />
             <div>
               <p className="font-bold text-[11px]">100% Owned Curated Inventory</p>
               <p className="text-[10px] text-gray-500">Inspected at Bhiwandi Hub</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <Truck className="w-4 h-4 text-looktop-champagne flex-shrink-0" />
+            <Truck className="w-4 h-4 text-looktop-orange flex-shrink-0" />
             <div>
               <p className="font-bold text-[11px]">Complimentary Shipping</p>
               <p className="text-[10px] text-gray-500">Free delivery on orders above ₹999</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <RotateCcw className="w-4 h-4 text-looktop-champagne flex-shrink-0" />
+            <RotateCcw className="w-4 h-4 text-looktop-orange flex-shrink-0" />
             <div>
               <p className="font-bold text-[11px]">7-Day Size Exchanges</p>
               <p className="text-[10px] text-gray-500">Reverse pickup across India</p>

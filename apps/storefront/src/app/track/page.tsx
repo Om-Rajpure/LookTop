@@ -2,229 +2,165 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
-  Search,
-  Package,
-  Truck,
-  CheckCircle,
+  ArrowLeft,
+  CheckCircle2,
   Clock,
+  Truck,
+  Package,
+  MessageCircle,
+  HelpCircle,
   ShieldCheck,
-  AlertCircle,
-  ArrowRight,
 } from 'lucide-react';
 
 function TrackOrderContent() {
   const searchParams = useSearchParams();
-  const initialOrder = searchParams.get('orderId') || '';
+  const paramOrderId = searchParams.get('orderId') || '#LL12873946';
 
-  const [orderId, setOrderId] = useState(initialOrder);
-  const [phone, setPhone] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [trackedOrder, setTrackedOrder] = useState<{
-    id: string;
-    customerMasked: string;
-    status: string;
-    carrier: string;
-    awb: string;
-    edd: string;
-    items: string;
-    events: { time: string; title: string; location: string }[];
-  } | null>(
-    initialOrder
-      ? {
-          id: initialOrder,
-          customerMasked: 'P**** S***** (+91 ******3210)',
-          status: 'IN_TRANSIT',
-          carrier: 'Shiprocket / Delhivery Air',
-          awb: 'DL-98471920381',
-          edd: '3 Dec 2026',
-          items: 'Heritage Minimalist Chronograph Watch (Silver Mesh)',
-          events: [
-            { time: '29 Nov 2026, 09:30 IST', title: 'Order Confirmed & Payment Captured', location: 'LookTop Fulfillment Warehouse, Mumbai' },
-            { time: '29 Nov 2026, 14:15 IST', title: 'Package Packed & AWB Assigned', location: 'Bhiwandi Hub' },
-            { time: '29 Nov 2026, 18:40 IST', title: 'In Transit to Destination Airport', location: 'Chhatrapati Shivaji Maharaj Airport (BOM)' },
-          ],
-        }
-      : null
-  );
+  const [orderId, setOrderId] = useState(paramOrderId);
 
-  const handleTrack = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!orderId.trim()) {
-      setError('Please provide an order reference number.');
-      return;
-    }
-    if (!phone.trim() || phone.trim().length < 4) {
-      setError('Security Challenge: Please enter the phone number used at checkout to view tracking.');
-      return;
-    }
-
-    setError(null);
-    setTrackedOrder({
-      id: orderId.trim(),
-      customerMasked: `P**** S***** (+91 ******${phone.slice(-4)})`,
-      status: 'IN_TRANSIT',
-      carrier: 'Shiprocket / Delhivery Air',
-      awb: 'DL-98471920381',
-      edd: '3 Dec 2026',
-      items: 'Heritage Minimalist Chronograph Watch (Silver Mesh)',
-      events: [
-        { time: '29 Nov 2026, 09:30 IST', title: 'Order Confirmed & Payment Captured', location: 'LookTop Fulfillment Warehouse, Mumbai' },
-        { time: '29 Nov 2026, 14:15 IST', title: 'Package Packed & AWB Assigned', location: 'Bhiwandi Logistics Hub' },
-        { time: '29 Nov 2026, 18:40 IST', title: 'In Transit to Destination Airport', location: 'Mumbai Air Hub' },
-      ],
-    });
-  };
+  // Milestone timeline matching Screen 9 in Master Design
+  const timeline = [
+    {
+      title: 'Order Confirmed',
+      time: '10 Dec, 2026 • 11:24 AM',
+      status: 'completed',
+    },
+    {
+      title: 'Packed',
+      time: '11 Dec, 2026 • 02:10 PM',
+      status: 'completed',
+    },
+    {
+      title: 'Shipped',
+      time: '12 Dec, 2026 • 09:30 AM',
+      note: 'Delivery via #DLV7823904531',
+      status: 'completed',
+    },
+    {
+      title: 'Out for Delivery',
+      time: 'Expected: 14 Dec, 2026',
+      status: 'pending',
+    },
+    {
+      title: 'Delivered',
+      time: 'Expected: 15 Dec, 2026',
+      status: 'pending',
+    },
+  ];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-10">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <span className="text-xs font-bold uppercase tracking-widest text-looktop-champagne">
-          Real-Time Courier Tracking
-        </span>
-        <h1 className="font-display text-3xl font-extrabold text-looktop-black">
-          Track Your LookTop Shipment
-        </h1>
-        <p className="text-xs text-looktop-slate max-w-md mx-auto">
-          Security policy: To protect customer privacy, enter your Order reference and registered mobile number.
-        </p>
+    <div className="max-w-md mx-auto px-4 py-4 sm:py-8 space-y-5 bg-white min-h-screen pb-24">
+      {/* Header Row (Screen 9 in Master Design) */}
+      <div className="flex items-center justify-between pb-2 border-b border-stone-200">
+        <Link
+          href="/"
+          className="flex items-center text-xs font-bold text-looktop-black hover:text-looktop-orange transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 mr-1.5" />
+          <span>Track Order</span>
+        </Link>
+        <span className="text-xs font-bold text-looktop-orange">Active</span>
       </div>
 
-      {/* Tracking Form */}
-      <div className="bg-looktop-white p-6 rounded-2xl border border-looktop-stone shadow-sm">
-        <form onSubmit={handleTrack} className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-          <div className="sm:col-span-5">
-            <label className="block text-xs font-semibold text-looktop-black mb-1">
-              Order ID (e.g. LT-849201) *
-            </label>
-            <input
-              type="text"
-              required
-              value={orderId}
-              onChange={(e) => setOrderId(e.target.value)}
-              placeholder="e.g. LT-8492"
-              className="w-full px-3 py-2 bg-looktop-ivory border border-looktop-stone rounded text-xs focus:outline-none focus:border-looktop-champagne uppercase font-mono"
-            />
-          </div>
-
-          <div className="sm:col-span-5">
-            <label className="block text-xs font-semibold text-looktop-black mb-1">
-              Registered Mobile Number *
-            </label>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="10-digit phone"
-              className="w-full px-3 py-2 bg-looktop-ivory border border-looktop-stone rounded text-xs focus:outline-none focus:border-looktop-champagne"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              className="w-full py-2.5 bg-looktop-black text-looktop-ivory text-xs font-bold uppercase rounded hover:bg-looktop-champagne hover:text-looktop-black transition-colors min-h-[40px]"
-            >
-              Track
-            </button>
-          </div>
-        </form>
-
-        {error && (
-          <p className="mt-3 text-xs text-red-600 flex items-center space-x-1">
-            <AlertCircle className="w-3.5 h-3.5" />
-            <span>{error}</span>
-          </p>
-        )}
-      </div>
-
-      {/* Tracking Result View */}
-      {trackedOrder && (
-        <div className="bg-looktop-white p-6 sm:p-8 rounded-2xl border border-looktop-stone shadow-sm space-y-8 animate-in fade-in duration-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-looktop-stone gap-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 text-sky-800">
-                {trackedOrder.status}
-              </span>
-              <h3 className="font-display font-bold text-xl text-looktop-black mt-2">
-                Order #{trackedOrder.id}
-              </h3>
-              <p className="text-xs text-looktop-slate mt-0.5">{trackedOrder.items}</p>
-            </div>
-            <div className="text-right">
-              <span className="text-xs text-looktop-slate block">Estimated Delivery</span>
-              <span className="font-display font-bold text-lg text-looktop-black text-green-700">
-                {trackedOrder.edd}
-              </span>
-              <span className="text-[11px] text-looktop-slate block mt-0.5">
-                AWB: {trackedOrder.awb} ({trackedOrder.carrier})
-              </span>
-            </div>
-          </div>
-
-          {/* Milestone Stepper */}
-          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-            <div className="space-y-1">
-              <div className="w-8 h-8 rounded-full bg-green-700 text-looktop-white mx-auto flex items-center justify-center font-bold">
-                ✓
-              </div>
-              <p className="font-bold text-looktop-black text-[11px]">Confirmed</p>
-            </div>
-            <div className="space-y-1">
-              <div className="w-8 h-8 rounded-full bg-green-700 text-looktop-white mx-auto flex items-center justify-center font-bold">
-                ✓
-              </div>
-              <p className="font-bold text-looktop-black text-[11px]">Packed</p>
-            </div>
-            <div className="space-y-1">
-              <div className="w-8 h-8 rounded-full bg-looktop-champagne text-looktop-black mx-auto flex items-center justify-center font-bold ring-4 ring-looktop-champagne/20">
-                <Truck className="w-4 h-4" />
-              </div>
-              <p className="font-bold text-looktop-black text-[11px]">In Transit</p>
-            </div>
-            <div className="space-y-1">
-              <div className="w-8 h-8 rounded-full bg-looktop-stone text-looktop-slate mx-auto flex items-center justify-center font-bold">
-                ○
-              </div>
-              <p className="font-semibold text-looktop-slate text-[11px]">Delivered</p>
-            </div>
-          </div>
-
-          {/* Event History Timeline */}
-          <div className="space-y-3 pt-4 border-t border-looktop-stone">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-looktop-slate">
-              Shipment Journey
-            </h4>
-            <div className="space-y-3">
-              {trackedOrder.events.map((evt, idx) => (
-                <div key={idx} className="flex space-x-3 text-xs">
-                  <div className="w-2 h-2 rounded-full bg-looktop-champagne mt-1.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-bold text-looktop-black">{evt.title}</p>
-                    <p className="text-[11px] text-looktop-slate">{evt.location} • {evt.time}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* Order Item Card (Screen 9 in Master Design) */}
+      <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200 flex items-center space-x-3">
+        {/* Watch Thumbnail */}
+        <div className="relative w-14 h-16 rounded-xl overflow-hidden bg-white border border-stone-200 flex-shrink-0">
+          <Image
+            src="https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=200&q=80"
+            alt="Order item thumbnail"
+            fill
+            className="object-cover"
+            sizes="56px"
+          />
         </div>
-      )}
+
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <h2 className="font-bold text-xs text-looktop-black">
+            Order {orderId}
+          </h2>
+          <p className="text-[11px] text-stone-500 font-price">
+            ₹16,497 • 3 items
+          </p>
+        </div>
+      </div>
+
+      {/* Vertical Milestone Progress Timeline (Screen 9 in Master Design) */}
+      <div className="p-4 bg-white rounded-2xl border border-stone-200 space-y-4">
+        {timeline.map((step, idx) => {
+          const isDone = step.status === 'completed';
+          const isLast = idx === timeline.length - 1;
+
+          return (
+            <div key={idx} className="flex items-start space-x-3 relative">
+              {/* Vertical connector line */}
+              {!isLast && (
+                <div
+                  className={`absolute left-3 top-5 bottom-0 w-0.5 ${
+                    isDone ? 'bg-green-500' : 'bg-stone-200'
+                  }`}
+                  style={{ transform: 'translateX(-50%)' }}
+                />
+              )}
+
+              {/* Status Circle / Checkmark */}
+              <div
+                className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 z-10 ${
+                  isDone
+                    ? 'bg-green-100 text-green-600'
+                    : 'bg-stone-100 text-stone-400 border border-stone-300'
+                }`}
+              >
+                {isDone ? (
+                  <CheckCircle2 className="w-4 h-4 fill-green-600 text-white" />
+                ) : (
+                  <div className="w-2 h-2 rounded-full bg-stone-300" />
+                )}
+              </div>
+
+              {/* Step Details */}
+              <div className="space-y-0.5 pt-0.5 text-xs">
+                <p
+                  className={`font-bold ${
+                    isDone ? 'text-looktop-black' : 'text-stone-400'
+                  }`}
+                >
+                  {step.title}
+                </p>
+                <p className="text-[11px] text-stone-500">{step.time}</p>
+                {step.note && (
+                  <p className="text-[10px] text-looktop-orange font-semibold">
+                    {step.note}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bottom Support Help Button (Screen 9 in Master Design) */}
+      <div className="pt-2">
+        <a
+          href="https://wa.me/919876543210?text=Hello%20LookTop%20Support%2C%20I%20need%20help%20with%20Order%20%23LL12873946"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full py-3 bg-white border border-stone-300 text-looktop-black text-xs font-bold rounded-xl hover:bg-stone-50 hover:border-looktop-orange transition-colors flex items-center justify-center space-x-2"
+        >
+          <MessageCircle className="w-4 h-4 text-looktop-orange" />
+          <span>Need Help? Contact Support</span>
+        </a>
+      </div>
     </div>
   );
 }
 
-export default function TrackOrderPage() {
+export default function TrackPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="max-w-4xl mx-auto px-4 py-16 text-center text-xs text-looktop-slate">
-          Loading order tracking portal...
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="p-8 text-center text-xs">Loading order tracker...</div>}>
       <TrackOrderContent />
     </Suspense>
   );

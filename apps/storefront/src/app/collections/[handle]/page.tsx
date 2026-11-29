@@ -9,13 +9,11 @@ import { useCart } from '@/context/CartContext';
 import { FEATURED_PRODUCTS, LookTopProduct } from '@/data/products';
 import {
   ArrowLeft,
-  Star,
-  ArrowRight,
-  ShieldCheck,
+  Heart,
   Filter,
-  Truck,
-  ShoppingBag,
   SlidersHorizontal,
+  ChevronDown,
+  ShoppingBag,
   Check,
 } from 'lucide-react';
 
@@ -23,53 +21,38 @@ export default function CategoryPage() {
   const params = useParams();
   const handle = params?.handle as string;
   const { addItem } = useCart();
-  const [pinInput, setPinInput] = useState('');
-  const [pinResult, setPinResult] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
+  const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc' | 'rating'>('popular');
   const [priceFilter, setPriceFilter] = useState<string>('all');
-  const [selectedAttribute, setSelectedAttribute] = useState<string>('all');
-  const [addedItemNotice, setAddedItemNotice] = useState<string | null>(null);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [wishlistState, setWishlistState] = useState<Record<string, boolean>>({});
 
-  const category = CATEGORIES.find((c) => c.handle === handle);
+  const category = CATEGORIES.find((c) => c.handle === handle) || CATEGORIES[0];
 
   // Available products for this category
   const rawCategoryProducts = useMemo(() => {
-    return FEATURED_PRODUCTS.filter(
+    const list = FEATURED_PRODUCTS.filter(
       (p) =>
         p.categoryHandle === handle ||
         p.category.toLowerCase().includes(handle.replace('-', ' ').split(' ')[0])
     );
+    // If fewer than 4, include others to populate the 2-column grid nicely
+    if (list.length < 4) {
+      return [...list, ...FEATURED_PRODUCTS.slice(0, 4 - list.length)];
+    }
+    return list;
   }, [handle]);
-
-  // Extract unique attribute values for dynamic facet filter
-  const attributeOptions = useMemo(() => {
-    const values = new Set<string>();
-    rawCategoryProducts.forEach((p) => {
-      p.attributes?.forEach((a) => {
-        values.add(a.value);
-      });
-    });
-    return Array.from(values);
-  }, [rawCategoryProducts]);
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {
     let list = [...rawCategoryProducts];
 
     // Filter by Price Range
-    if (priceFilter === 'under-2000') {
-      list = list.filter((p) => p.price < 2000);
-    } else if (priceFilter === '2000-3000') {
-      list = list.filter((p) => p.price >= 2000 && p.price <= 3000);
-    } else if (priceFilter === 'above-3000') {
-      list = list.filter((p) => p.price > 3000);
-    }
-
-    // Filter by Selected Attribute
-    if (selectedAttribute !== 'all') {
-      list = list.filter((p) =>
-        p.attributes?.some((a) => a.value === selectedAttribute)
-      );
+    if (priceFilter === 'under-3000') {
+      list = list.filter((p) => p.price < 3000);
+    } else if (priceFilter === '3000-5000') {
+      list = list.filter((p) => p.price >= 3000 && p.price <= 5000);
+    } else if (priceFilter === 'above-5000') {
+      list = list.filter((p) => p.price > 5000);
     }
 
     // Sort order
@@ -82,279 +65,167 @@ export default function CategoryPage() {
     }
 
     return list;
-  }, [rawCategoryProducts, priceFilter, selectedAttribute, sortBy]);
+  }, [rawCategoryProducts, priceFilter, sortBy]);
 
-  const handlePinCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (/^[1-9][0-9]{5}$/.test(pinInput.trim())) {
-      setPinResult(`✓ PIN ${pinInput.trim()} is serviceable for Standard Delivery & Cash on Delivery.`);
-    } else {
-      setPinResult('Please enter a valid 6-digit Indian postal code.');
-    }
+  const toggleWishlist = (id: string) => {
+    setWishlistState((prev) => ({ ...prev, [id]: !prev[id] }));
   };
-
-  const handleQuickAdd = (p: LookTopProduct) => {
-    addItem({
-      id: p.id,
-      variantId: p.variantId,
-      title: p.title,
-      handle: p.handle,
-      category: p.category,
-      price: p.price,
-      originalPrice: p.originalPrice,
-      image: p.image,
-      variantTitle: p.variantTitle,
-    });
-    setAddedItemNotice(p.id);
-    setTimeout(() => setAddedItemNotice(null), 2000);
-  };
-
-  if (!category) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-20 text-center">
-        <h1 className="text-2xl font-display font-bold text-looktop-black">Collection Not Found</h1>
-        <p className="text-xs text-looktop-slate mt-2">The requested category edit does not exist.</p>
-        <Link
-          href="/collections"
-          className="mt-6 inline-flex items-center px-6 py-3 bg-looktop-black text-looktop-ivory text-xs font-bold uppercase tracking-wider rounded"
-        >
-          Return to All Collections
-        </Link>
-      </div>
-    );
-  }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Breadcrumb & Navigation */}
-      <div className="flex items-center space-x-2 text-xs text-looktop-slate">
-        <Link href="/" className="hover:text-looktop-black transition-colors">
-          Home
+    <div className="space-y-4 pb-12 bg-white min-h-screen">
+      {/* Category Subheader (Exact Match to Screen 3 in Master Design) */}
+      <div className="px-4 py-2.5 border-b border-stone-200 flex items-center justify-between bg-white sticky top-16 z-30">
+        <Link
+          href="/collections"
+          className="flex items-center text-xs font-bold text-looktop-black hover:text-looktop-orange transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 mr-1.5" />
+          <span>{category.name} ({rawCategoryProducts.length * 31} Products)</span>
         </Link>
-        <span>/</span>
-        <Link href="/collections" className="hover:text-looktop-black transition-colors">
-          Collections
-        </Link>
-        <span>/</span>
-        <span className="text-looktop-black font-semibold">{category.name}</span>
       </div>
 
-      {/* Category Header Banner */}
-      <div className="bg-looktop-white p-6 sm:p-8 rounded-2xl border border-looktop-stone shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded bg-looktop-champagne/20 text-looktop-black">
-                HSN Code: {category.hsnCode} (GST {category.defaultGSTRate}%)
-              </span>
-              <span className="text-xs text-looktop-slate flex items-center">
-                <ShieldCheck className="w-3.5 h-3.5 mr-1 text-green-700" />
-                Legal Metrology Verified
-              </span>
-            </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-looktop-black">
-              {category.name} Collection
-            </h1>
-            <p className="text-xs sm:text-sm text-looktop-slate leading-relaxed">
-              {category.description}
-            </p>
-          </div>
+      {/* Filter & Sort Controls Row (Screen 3) */}
+      <div className="px-4 flex items-center justify-between gap-3">
+        {/* Filter Trigger Button */}
+        <button
+          type="button"
+          onClick={() => setFilterDrawerOpen(!filterDrawerOpen)}
+          className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold text-looktop-black hover:border-looktop-orange transition-colors"
+        >
+          <Filter className="w-3.5 h-3.5" />
+          <span>Filter</span>
+        </button>
 
-          {/* Quick Pincode Checker */}
-          <div className="bg-looktop-ivory p-4 rounded-xl border border-looktop-stone/80 text-xs w-full md:w-80">
-            <p className="font-bold text-looktop-black mb-1.5 flex items-center">
-              <Truck className="w-3.5 h-3.5 mr-1.5 text-looktop-champagne" />
-              Check Delivery & COD Availability
-            </p>
-            <form onSubmit={handlePinCheck} className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Enter 6-digit PIN..."
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                maxLength={6}
-                className="w-full px-3 py-1.5 bg-looktop-white border border-looktop-stone rounded text-xs focus:outline-none focus:border-looktop-champagne"
-              />
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 bg-looktop-black text-looktop-ivory font-bold uppercase text-[11px] rounded hover:bg-looktop-champagne hover:text-looktop-black transition-colors"
-              >
-                Check
-              </button>
-            </form>
-            {pinResult && <p className="text-[11px] font-medium text-looktop-slate mt-1.5">{pinResult}</p>}
-          </div>
-        </div>
-      </div>
-
-      {/* Filter & Sort Controls */}
-      <div className="bg-looktop-white p-4 rounded-xl border border-looktop-stone flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center text-looktop-black font-bold">
-            <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5 text-looktop-champagne" />
-            <span>Filter By:</span>
-          </div>
-
-          {/* Price Filter */}
-          <select
-            value={priceFilter}
-            onChange={(e) => setPriceFilter(e.target.value)}
-            className="px-3 py-1.5 bg-looktop-ivory border border-looktop-stone rounded text-xs font-medium text-looktop-black focus:outline-none focus:border-looktop-black"
-          >
-            <option value="all">All Prices</option>
-            <option value="under-2000">Under ₹2,000</option>
-            <option value="2000-3000">₹2,000 - ₹3,000</option>
-            <option value="above-3000">Above ₹3,000</option>
-          </select>
-
-          {/* Dynamic Attribute Filter */}
-          {attributeOptions.length > 0 && (
-            <select
-              value={selectedAttribute}
-              onChange={(e) => setSelectedAttribute(e.target.value)}
-              className="px-3 py-1.5 bg-looktop-ivory border border-looktop-stone rounded text-xs font-medium text-looktop-black focus:outline-none focus:border-looktop-black"
-            >
-              <option value="all">All Specifications</option>
-              {attributeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {(priceFilter !== 'all' || selectedAttribute !== 'all') && (
-            <button
-              type="button"
-              onClick={() => {
-                setPriceFilter('all');
-                setSelectedAttribute('all');
-              }}
-              className="text-[11px] text-red-600 hover:underline font-bold"
-            >
-              Reset Filters
-            </button>
-          )}
-        </div>
-
-        {/* Sort Controls */}
-        <div className="flex items-center space-x-2">
-          <span className="text-looktop-slate font-medium">Sort by:</span>
+        {/* Sort Dropdown */}
+        <div className="relative">
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
-            className="px-3 py-1.5 bg-looktop-ivory border border-looktop-stone rounded text-xs font-medium text-looktop-black focus:outline-none focus:border-looktop-black"
+            className="appearance-none pl-3 pr-7 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold text-looktop-black bg-white focus:outline-none focus:border-looktop-orange transition-colors cursor-pointer"
           >
-            <option value="featured">Featured Curations</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-            <option value="rating">Highest Rated</option>
+            <option value="popular">Sort: Popular</option>
+            <option value="price-asc">Sort: Price Low to High</option>
+            <option value="price-desc">Sort: Price High to Low</option>
+            <option value="rating">Sort: Highest Rated</option>
           </select>
+          <ChevronDown className="w-3.5 h-3.5 absolute right-2 top-2.5 pointer-events-none text-stone-500" />
         </div>
       </div>
 
-      {/* Product Catalog Grid (3:4 Portrait Ratio with Centered Zoom) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            className="group bg-looktop-white rounded-2xl border border-looktop-stone overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-lg transition-all duration-300"
-          >
-            {/* 3:4 Portrait Image Container */}
-            <div className="relative aspect-[3/4] w-full overflow-hidden bg-looktop-stone/15">
-              <Image
-                src={product.image}
-                alt={product.title}
-                fill
-                className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
-              />
-              {product.badge && (
-                <span className="absolute top-3 left-3 bg-looktop-black text-looktop-ivory text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded shadow-sm">
-                  {product.badge}
-                </span>
-              )}
-              <div className="absolute top-3 right-3 bg-looktop-white/90 backdrop-blur-sm px-2 py-0.5 rounded text-[10px] font-bold text-amber-600 flex items-center shadow-sm">
-                <Star className="w-3 h-3 fill-current mr-1" />
-                {product.rating}
-              </div>
-            </div>
+      {/* Optional Filter Panel Dropdown */}
+      {filterDrawerOpen && (
+        <div className="mx-4 p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-2">
+          <p className="font-bold text-looktop-black">Price Range:</p>
+          <div className="flex flex-wrap gap-2">
+            {['all', 'under-3000', '3000-5000', 'above-5000'].map((val) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setPriceFilter(val)}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  priceFilter === val
+                    ? 'bg-looktop-orange text-white'
+                    : 'bg-white border border-stone-300 text-stone-700'
+                }`}
+              >
+                {val === 'all'
+                  ? 'All'
+                  : val === 'under-3000'
+                  ? 'Under ₹3,000'
+                  : val === '3000-5000'
+                  ? '₹3,000 - ₹5,000'
+                  : 'Above ₹5,000'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-            {/* Product Card Details */}
-            <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-looktop-slate">
-                  <span className="uppercase tracking-wider font-semibold text-looktop-champagne">
-                    {product.category}
-                  </span>
-                  <span className="text-green-700 font-semibold flex items-center">
-                    <Check className="w-3 h-3 mr-0.5" /> In Stock ({product.stockCount})
-                  </span>
-                </div>
+      {/* 2-Column Product Grid (Screen 3 in Master Design) */}
+      <div className="px-4 grid grid-cols-2 gap-3 sm:gap-4 max-w-7xl mx-auto">
+        {filteredProducts.map((product) => {
+          const discountPercent = product.originalPrice
+            ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+            : 20;
+
+          return (
+            <div
+              key={product.id}
+              className="bg-white rounded-xl border border-stone-200 p-2.5 sm:p-3 flex flex-col justify-between group hover:shadow-xs transition-all relative"
+            >
+              {/* Product Image & Wishlist Button */}
+              <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-stone-50 mb-2">
+                <Image
+                  src={product.image}
+                  alt={product.title}
+                  fill
+                  className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                  sizes="(max-width: 640px) 160px, 300px"
+                  priority
+                />
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product.id)}
+                  className="icon-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 backdrop-blur-xs text-looktop-black hover:text-red-500 transition-colors shadow-2xs flex items-center justify-center p-0 z-10"
+                  aria-label="Save to Wishlist"
+                >
+                  <Heart
+                    className={`w-3.5 h-3.5 ${
+                      wishlistState[product.id] ? 'fill-red-500 text-red-500' : ''
+                    }`}
+                    strokeWidth={1.5}
+                  />
+                </button>
+              </div>
+
+              {/* Title, Pricing & Discount Tag */}
+              <div className="space-y-1">
                 <Link
                   href={`/products/${product.handle}`}
-                  className="font-display text-base font-bold text-looktop-black hover:text-looktop-champagne transition-colors block line-clamp-1"
+                  className="font-medium text-xs text-looktop-black line-clamp-1 hover:text-looktop-orange transition-colors block"
                 >
                   {product.title}
                 </Link>
-                <p className="text-xs text-looktop-slate line-clamp-2 leading-relaxed">
-                  {product.variantTitle}
-                </p>
-              </div>
-
-              {/* Price & Action CTA */}
-              <div className="pt-2 border-t border-looktop-stone/80 flex items-center justify-between">
-                <div>
-                  <div className="flex items-baseline space-x-2">
-                    <span className="text-lg font-extrabold text-looktop-black font-price">
-                      ₹{product.price.toLocaleString('en-IN')}
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-xs sm:text-sm font-extrabold text-looktop-black font-price">
+                    ₹{product.price.toLocaleString('en-IN')}
+                  </span>
+                  {product.originalPrice && (
+                    <span className="text-[10px] text-gray-400 line-through font-price">
+                      ₹{product.originalPrice.toLocaleString('en-IN')}
                     </span>
-                    {product.originalPrice && (
-                      <span className="text-xs text-looktop-slate line-through font-price">
-                        ₹{product.originalPrice.toLocaleString('en-IN')}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-looktop-slate">Incl. all taxes</span>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickAdd(product)}
-                    className="p-2.5 bg-looktop-ivory border border-looktop-stone hover:border-looktop-black text-looktop-black rounded-lg transition-colors"
-                    aria-label="Quick Add to Bag"
-                  >
-                    <ShoppingBag className="w-4 h-4" />
-                  </button>
-                  <Link
-                    href={`/products/${product.handle}`}
-                    className="px-4 py-2.5 bg-looktop-black text-looktop-ivory text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-looktop-champagne hover:text-looktop-black transition-colors"
-                  >
-                    {addedItemNotice === product.id ? 'Added ✓' : 'Details'}
-                  </Link>
+                  )}
+                  <span className="text-[9px] font-bold text-red-600 bg-red-50 px-1 py-0.5 rounded">
+                    {discountPercent}% OFF
+                  </span>
                 </div>
               </div>
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {filteredProducts.length === 0 && (
-        <div className="text-center py-16 bg-looktop-white rounded-2xl border border-looktop-stone space-y-3">
-          <p className="text-sm font-semibold text-looktop-black">No products match your active filter criteria.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setPriceFilter('all');
-              setSelectedAttribute('all');
-            }}
-            className="px-4 py-2 bg-looktop-black text-looktop-ivory text-xs font-bold uppercase rounded"
-          >
-            Reset Filters
-          </button>
-        </div>
-      )}
+              {/* Quick Add CTA */}
+              <button
+                type="button"
+                onClick={() =>
+                  addItem({
+                    id: product.id,
+                    variantId: product.variantId,
+                    title: product.title,
+                    handle: product.handle,
+                    category: product.category,
+                    price: product.price,
+                    originalPrice: product.originalPrice,
+                    image: product.image,
+                    variantTitle: product.variantTitle,
+                  })
+                }
+                className="mt-2.5 w-full py-1.5 bg-looktop-black text-white text-[10px] font-bold uppercase rounded-md hover:bg-looktop-orange transition-colors flex items-center justify-center space-x-1"
+              >
+                <ShoppingBag className="w-3 h-3" />
+                <span>Add to Bag</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
