@@ -3,295 +3,284 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
-import { FEATURED_PRODUCTS, LookTopProduct } from '@/data/products';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Heart,
-  Star,
   ShoppingBag,
-  Truck,
-  RotateCcw,
+  Star,
   ShieldCheck,
-  Check,
+  Gem,
+  RotateCcw,
+  Truck,
+  Tag,
+  ChevronRight,
+  Zap,
 } from 'lucide-react';
 
-export default function ProductDetailPage() {
-  const params = useParams();
+export default function SingleProductPage() {
   const router = useRouter();
-  const handle = params?.handle as string;
   const { addItem } = useCart();
-
-  // Find product by handle or default to first
-  const product: LookTopProduct =
-    FEATURED_PRODUCTS.find((p) => p.handle === handle) || FEATURED_PRODUCTS[0];
-
-  const galleryImages = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
-
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState(product.variants?.[0] || null);
-  const [pinCode, setPinCode] = useState('');
-  const [pinStatus, setPinStatus] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'details' | 'specs' | 'legal'>('details');
+  const [selectedColor, setSelectedColor] = useState('Silver Black');
+  const [activeThumb, setActiveThumb] = useState(0);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
 
-  const discountPercent = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 23;
+  const thumbnails = [
+    { id: 0, image: '/images/extracted/sp-thumb-1.png', label: 'Front' },
+    { id: 1, image: '/images/extracted/sp-thumb-2.png', label: 'Side' },
+    { id: 2, image: '/images/extracted/sp-thumb-3.png', label: 'Case Back' },
+    { id: 3, image: '/images/extracted/sp-thumb-4.png', label: 'On Wrist' },
+    { id: 4, image: '/images/extracted/sp-thumb-5.png', label: 'Video' },
+  ];
 
-  const handleAdd = () => {
+  const colors = [
+    { name: 'Silver Black', bg: 'bg-black border-2 border-stone-300 ring-2 ring-white' },
+    { name: 'Silver Steel', bg: 'bg-stone-300 border border-stone-500' },
+    { name: 'Rose Gold', bg: 'bg-[#C5A059] border border-[#a18140]' },
+  ];
+
+  const handleAddToCart = () => {
     addItem({
-      id: product.id,
-      variantId: selectedVariant?.id || product.variantId,
-      title: product.title,
-      handle: product.handle,
-      category: product.category,
-      price: selectedVariant?.price || product.price,
-      originalPrice: selectedVariant?.originalPrice || product.originalPrice,
-      image: galleryImages[activeImageIndex] || product.image,
-      variantTitle: selectedVariant?.title || product.variantTitle,
+      id: 'prod_fossil_chrono',
+      variantId: 'var_fossil_01',
+      title: "Fossil Chronograph Men's Watch",
+      handle: 'heritage-minimalist-chronograph-watch',
+      category: 'Watches',
+      price: 12999,
+      originalPrice: 16999,
+      image: '/images/extracted/watch_fossil_white.png',
+      variantTitle: selectedColor,
     });
     setAddedNotice(true);
     setTimeout(() => setAddedNotice(false), 2000);
   };
 
   const handleBuyNow = () => {
-    handleAdd();
+    handleAddToCart();
     router.push('/checkout');
   };
 
-  const handlePinCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (/^[1-9][0-9]{5}$/.test(pinCode.trim())) {
-      setPinStatus('✓ Serviceable: Standard delivery in 3-5 days. Cash on Delivery is available.');
-    } else {
-      setPinStatus('Please enter a valid 6-digit Indian PIN code.');
-    }
-  };
-
   return (
-    <div className="space-y-4 pb-24 bg-white min-h-screen">
-      {/* Top Navigation Row (Screen 4 PDP from Master Design) */}
-      <div className="px-4 py-2.5 border-b border-stone-200 flex items-center justify-between bg-white sticky top-16 z-30">
+    <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-2xl mx-auto px-4 sm:px-6 space-y-4">
+      
+      {/* Top Header Row with Back, Logo, Cart & Wishlist */}
+      <div className="pt-2 sm:pt-4 flex items-center justify-between">
         <button
           type="button"
           onClick={() => router.back()}
-          className="flex items-center text-xs font-bold text-looktop-black hover:text-looktop-orange transition-colors"
+          className="p-1.5 text-white hover:text-looktop-orange transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center -ml-1"
+          aria-label="Back"
         >
-          <ArrowLeft className="w-4 h-4 mr-1.5" />
-          <span>Back</span>
+          <ChevronLeft className="w-6 h-6" />
         </button>
-        <span className="text-xs text-stone-500 font-medium truncate max-w-[200px]">
-          {product.category}
-        </span>
-      </div>
 
-      <div className="max-w-4xl mx-auto px-4 space-y-5">
-        {/* Large Product Image with Heart in Top Right (Screen 4 PDP) */}
-        <div className="relative aspect-[3/4] w-full max-w-md mx-auto rounded-2xl overflow-hidden bg-stone-50 border border-stone-200 shadow-xs">
+        <div className="relative h-7 w-36 flex items-center justify-center">
           <Image
-            src={galleryImages[activeImageIndex] || product.image}
-            alt={product.title}
+            src="/images/logo/looktop-header-dark.png"
+            alt="LookTop Official Logo"
             fill
+            className="object-contain"
             priority
-            className="object-cover object-center"
-            sizes="(max-width: 640px) 100vw, 450px"
           />
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <Link
+            href="/cart"
+            className="p-1.5 text-white hover:text-looktop-orange relative min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label="Cart"
+          >
+            <ShoppingBag className="w-5 h-5" />
+            <span className="absolute -top-1 -right-1 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+              2
+            </span>
+          </Link>
           <button
             type="button"
             onClick={() => setIsWishlisted(!isWishlisted)}
-            className="icon-btn absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs text-looktop-black hover:text-red-500 transition-colors shadow-xs flex items-center justify-center p-0 z-10"
-            aria-label="Save to Wishlist"
+            className="p-1.5 text-white hover:text-looktop-orange min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label="Wishlist"
           >
             <Heart
-              className={`w-4 h-4 ${isWishlisted ? 'fill-red-500 text-red-500' : ''}`}
-              strokeWidth={1.5}
+              className={`w-5 h-5 ${isWishlisted ? 'fill-looktop-orange text-looktop-orange' : 'text-white'}`}
             />
           </button>
         </div>
+      </div>
 
-        {/* Thumbnail Selector */}
-        {galleryImages.length > 1 && (
-          <div className="flex space-x-2.5 justify-center overflow-x-auto pb-1">
-            {galleryImages.map((img, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setActiveImageIndex(idx)}
-                className={`relative w-14 h-18 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${
-                  activeImageIndex === idx
-                    ? 'border-looktop-orange ring-1 ring-looktop-orange'
-                    : 'border-stone-200 opacity-70 hover:opacity-100'
-                }`}
-              >
-                <Image src={img} alt="Thumbnail" fill className="object-cover object-center" sizes="56px" />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Title, Star Rating, Price & Discount Badge (Screen 4 PDP) */}
-        <div className="space-y-2">
-          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-looktop-black leading-snug">
-            {product.title}
-          </h1>
-
-          {/* Star Rating */}
-          <div className="flex items-center space-x-1.5 text-xs">
-            <div className="flex items-center text-amber-500 font-bold bg-amber-50 px-2 py-0.5 rounded">
-              <Star className="w-3.5 h-3.5 fill-current mr-1" />
-              <span>{product.rating || '4.8'}</span>
-            </div>
-            <span className="text-stone-500 font-medium">
-              ({product.reviews ? `${product.reviews} Reviews` : '1,246 Reviews'})
-            </span>
-          </div>
-
-          {/* Price & Discount */}
-          <div className="flex items-baseline space-x-2.5 pt-1">
-            <span className="text-2xl font-extrabold text-looktop-black font-price">
-              ₹{(selectedVariant?.price || product.price).toLocaleString('en-IN')}
-            </span>
-            {(selectedVariant?.originalPrice || product.originalPrice) && (
-              <span className="text-sm text-stone-400 line-through font-price">
-                ₹{(selectedVariant?.originalPrice || product.originalPrice).toLocaleString('en-IN')}
-              </span>
-            )}
-            <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">
-              {discountPercent}% OFF
-            </span>
-          </div>
+      {/* Main Image Showcase on Black with Magma Aura */}
+      <div className="relative rounded-3xl overflow-hidden bg-[#0c0c0e] border border-stone-800 shadow-2xl aspect-square w-full">
+        {/* Top-left Fire Badge */}
+        <div className="absolute top-3 left-3 z-10 bg-looktop-orange text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1 shadow-md">
+          <span>🔥</span>
+          <span>23% OFF</span>
         </div>
 
-        {/* Color / Variant Selection (Screen 4 PDP) */}
-        <div className="space-y-2 pt-2 border-t border-stone-200">
-          <span className="text-xs font-bold text-looktop-black block">
-            Color: <span className="font-normal text-stone-600">{selectedVariant?.title || 'Silver Black'}</span>
-          </span>
-          <div className="flex space-x-2">
-            <div className="w-7 h-7 rounded-full border-2 border-looktop-orange p-0.5 flex items-center justify-center">
-              <div className="w-full h-full rounded-full bg-stone-900"></div>
-            </div>
-            <div className="w-7 h-7 rounded-full border border-stone-300 p-0.5 flex items-center justify-center opacity-70">
-              <div className="w-full h-full rounded-full bg-amber-700"></div>
-            </div>
-          </div>
+        {/* Top-right Counter */}
+        <div className="absolute top-3 right-3 z-10 bg-black/60 backdrop-blur-xs text-white text-xs font-medium px-2.5 py-1 rounded-full">
+          {activeThumb + 1} / 6
         </div>
 
-        {/* Delivery Checker */}
-        <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200 space-y-2 text-xs">
-          <div className="flex items-center space-x-1.5 font-bold text-looktop-black">
-            <Truck className="w-4 h-4 text-looktop-orange" />
-            <span>Delivery & Cash on Delivery Check</span>
-          </div>
-          <form onSubmit={handlePinCheck} className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Enter 6-digit PIN..."
-              value={pinCode}
-              onChange={(e) => setPinCode(e.target.value)}
-              maxLength={6}
-              className="w-full px-3 py-1.5 bg-white border border-stone-300 rounded text-xs focus:outline-none focus:border-looktop-orange"
+        <div className="relative w-full h-full">
+          <Image
+            src="/images/extracted/product-showcase-watch.png"
+            alt="Fossil Chronograph Men's Watch Showcase"
+            fill
+            priority
+            className="object-cover"
+            sizes="(max-width: 640px) 100vw, 640px"
+          />
+        </div>
+      </div>
+
+      {/* 5 Thumbnails Gallery */}
+      <div className="grid grid-cols-5 gap-2 pt-1">
+        {thumbnails.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveThumb(t.id)}
+            className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all p-1 bg-[#141416] ${
+              activeThumb === t.id
+                ? 'border-looktop-orange ring-1 ring-looktop-orange'
+                : 'border-stone-800 hover:border-stone-600'
+            }`}
+          >
+            <Image
+              src={t.image}
+              alt={t.label}
+              fill
+              className="object-contain p-1"
+              sizes="80px"
             />
-            <button
-              type="submit"
-              className="px-3.5 py-1.5 bg-looktop-black text-white font-bold uppercase text-[11px] rounded hover:bg-looktop-orange transition-colors"
-            >
-              Check
-            </button>
-          </form>
-          {pinStatus && <p className="text-[11px] font-medium text-stone-600">{pinStatus}</p>}
-        </div>
+          </button>
+        ))}
+      </div>
 
-        {/* Tabbed Specs & Legal Metrology */}
-        <div className="border-t border-stone-200 pt-4 space-y-3">
-          <div className="flex space-x-4 border-b border-stone-200 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setActiveTab('details')}
-              className={`pb-2 border-b-2 transition-all ${
-                activeTab === 'details'
-                  ? 'border-looktop-orange text-looktop-orange font-bold'
-                  : 'border-transparent text-stone-500 hover:text-looktop-black'
-              }`}
-            >
-              Details
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('specs')}
-              className={`pb-2 border-b-2 transition-all ${
-                activeTab === 'specs'
-                  ? 'border-looktop-orange text-looktop-orange font-bold'
-                  : 'border-transparent text-stone-500 hover:text-looktop-black'
-              }`}
-            >
-              Specifications
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('legal')}
-              className={`pb-2 border-b-2 transition-all ${
-                activeTab === 'legal'
-                  ? 'border-looktop-orange text-looktop-orange font-bold'
-                  : 'border-transparent text-stone-500 hover:text-looktop-black'
-              }`}
-            >
-              Legal Metrology
-            </button>
+      {/* Product Title & Rating */}
+      <div className="pt-2 space-y-1.5">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Fossil Chronograph Men&apos;s Watch
+        </h1>
+
+        <div className="flex items-center space-x-2 text-xs sm:text-sm">
+          <div className="flex items-center text-looktop-orange gap-1 font-semibold">
+            <Star className="w-4 h-4 fill-looktop-orange text-looktop-orange" />
+            <span className="text-white font-bold">4.8</span>
+            <span className="text-stone-400 font-normal">(1,246 Reviews)</span>
           </div>
-
-          <div className="text-xs text-stone-600 leading-relaxed">
-            {activeTab === 'details' && (
-              <p>
-                Engineered with high-grade materials and assembled to rigorous standards. Covered by a 2-year manufacturer warranty and eligible for complimentary 7-day reverse size exchange.
-              </p>
-            )}
-            {activeTab === 'specs' && (
-              <div className="grid grid-cols-2 gap-2 p-3 bg-stone-50 rounded-lg">
-                {product.specs?.map((s, i) => (
-                  <React.Fragment key={i}>
-                    <span className="font-bold text-looktop-black">{s.label}:</span>
-                    <span>{s.value}</span>
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-            {activeTab === 'legal' && (
-              <div className="p-3 bg-stone-50 rounded-lg space-y-1 text-[11px]">
-                <p><strong>MRP:</strong> {product.legalMetrology.mrp}</p>
-                <p><strong>Country of Origin:</strong> {product.legalMetrology.countryOfOrigin}</p>
-                <p><strong>HSN:</strong> {product.legalMetrology.hsnCode} (GST {product.legalMetrology.gstRate})</p>
-                <p><strong>Packed By:</strong> {product.legalMetrology.packer}</p>
-              </div>
-            )}
+          <span className="text-stone-600">|</span>
+          <div className="flex items-center text-emerald-400 gap-1 font-medium">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span>100% Authentic</span>
           </div>
         </div>
       </div>
 
-      {/* Fixed Dual Bottom Action Bar (Screen 4 PDP from Master Design) */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 p-3 flex items-center space-x-3 shadow-lg max-w-md mx-auto">
-        {/* Left: Add to Cart Button */}
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="flex-1 py-3 px-4 rounded-xl border border-stone-300 bg-white text-looktop-black text-xs font-bold hover:bg-stone-50 transition-colors flex items-center justify-center space-x-1.5"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span>{addedNotice ? 'Added ✓' : 'Add to Cart'}</span>
-        </button>
-
-        {/* Right: Solid Fiery Orange Buy Now Button */}
-        <button
-          type="button"
-          onClick={handleBuyNow}
-          className="flex-1 py-3 px-4 rounded-xl bg-looktop-orange text-white text-xs font-bold hover:bg-looktop-orange-hover transition-colors shadow-sm flex items-center justify-center"
-        >
-          Buy Now
-        </button>
+      {/* Price Block */}
+      <div className="flex items-baseline space-x-3 pt-1">
+        <span className="text-2xl sm:text-3xl font-extrabold text-white">
+          ₹12,999
+        </span>
+        <span className="text-sm sm:text-base text-stone-500 line-through">
+          ₹16,999
+        </span>
+        <span className="bg-[#FFF0E6] text-looktop-orange text-xs sm:text-sm font-bold px-2.5 py-1 rounded-full">
+          23% OFF
+        </span>
       </div>
+
+      {/* Color Selector */}
+      <div className="pt-1 space-y-2">
+        <div className="text-xs sm:text-sm font-semibold text-white">
+          Color: <span className="font-normal text-stone-300">{selectedColor}</span>
+        </div>
+        <div className="flex items-center space-x-3">
+          {colors.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              onClick={() => setSelectedColor(c.name)}
+              className={`w-7 h-7 rounded-full transition-transform ${c.bg} ${
+                selectedColor === c.name ? 'scale-110 shadow-md ring-2 ring-white' : 'opacity-80 hover:opacity-100'
+              }`}
+              aria-label={c.name}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 4 Feature Value Props */}
+      <div className="grid grid-cols-4 gap-2 py-3 border-y border-stone-800/80">
+        <div className="flex flex-col items-center text-center space-y-1">
+          <Gem className="w-5 h-5 text-looktop-orange" />
+          <span className="text-[10px] sm:text-xs text-stone-300 font-medium leading-tight">
+            Premium Quality
+          </span>
+        </div>
+        <div className="flex flex-col items-center text-center space-y-1">
+          <ShieldCheck className="w-5 h-5 text-looktop-orange" />
+          <span className="text-[10px] sm:text-xs text-stone-300 font-medium leading-tight">
+            1 Year Warranty
+          </span>
+        </div>
+        <div className="flex flex-col items-center text-center space-y-1">
+          <RotateCcw className="w-5 h-5 text-looktop-orange" />
+          <span className="text-[10px] sm:text-xs text-stone-300 font-medium leading-tight">
+            Easy Returns
+          </span>
+        </div>
+        <div className="flex flex-col items-center text-center space-y-1">
+          <Truck className="w-5 h-5 text-looktop-orange" />
+          <span className="text-[10px] sm:text-xs text-stone-300 font-medium leading-tight">
+            Free Delivery
+          </span>
+        </div>
+      </div>
+
+      {/* Offer / Coupon Banner */}
+      <div className="bg-[#141416] border border-looktop-orange/40 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between shadow-md">
+        <div className="flex items-center space-x-2.5">
+          <Tag className="w-5 h-5 text-looktop-orange shrink-0" />
+          <span className="text-xs sm:text-sm font-semibold text-stone-200">
+            Get Flat 10% OFF on Prepaid Orders
+          </span>
+        </div>
+        <ChevronRight className="w-4 h-4 text-stone-400" />
+      </div>
+
+      {/* Added notice banner */}
+      {addedNotice && (
+        <div className="bg-emerald-950/90 border border-emerald-500 text-emerald-200 text-xs text-center py-2 rounded-xl">
+          ✓ Added to cart successfully!
+        </div>
+      )}
+
+      {/* Fixed Bottom Action Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-black/95 backdrop-blur-md border-t border-[#1f1f23] p-3 sm:p-4">
+        <div className="max-w-2xl mx-auto grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="flex items-center justify-center gap-2 bg-[#1c1c1e] hover:bg-[#2c2c2e] border border-stone-700 text-white font-bold py-3 px-4 rounded-full text-xs sm:text-sm transition-colors"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Add to Cart</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="flex items-center justify-center gap-2 bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3 px-4 rounded-full text-xs sm:text-sm shadow-lg transition-transform active:scale-95"
+          >
+            <Zap className="w-4 h-4 fill-white" />
+            <span>Buy Now</span>
+          </button>
+        </div>
+      </div>
+
     </div>
   );
 }

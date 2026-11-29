@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { CATEGORIES } from '@looktop/config';
 import { ShieldCheck, RotateCcw, Truck, Award, CreditCard } from 'lucide-react';
 
@@ -65,20 +66,22 @@ export default function Footer() {
           {/* Brand Intro */}
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="inline-block">
-              <span className="font-display text-2xl font-extrabold tracking-tight text-looktop-ivory">
-                LOOKTOP
-              </span>
-              <span className="block text-[9px] tracking-[0.25em] text-looktop-champagne uppercase font-medium">
-                Everyday Curated Luxury
-              </span>
+              <div className="relative h-8 w-40 flex items-center">
+                <Image
+                  src="/images/logo/looktop-header-dark.png"
+                  alt="LookTop Official Logo"
+                  fill
+                  className="object-contain object-left"
+                />
+              </div>
             </Link>
-            <p className="text-xs text-looktop-slate leading-relaxed max-w-sm">
+            <p className="text-xs text-stone-400 leading-relaxed max-w-sm">
               LookTop is an India-first online fashion and lifestyle destination offering carefully
               curated watches, eyewear, leather belts, purses, heavyweight terry hoodies, and
               athletic footwear.
             </p>
-            <div className="text-xs text-looktop-slate pt-2">
-              <p>Email: <a href="mailto:support@looktop.in" className="text-looktop-champagne hover:underline">support@looktop.in</a></p>
+            <div className="text-xs text-stone-400 pt-2 space-y-0.5">
+              <p>Email: <a href="mailto:support@looktop.in" className="text-looktop-orange hover:underline">support@looktop.in</a></p>
               <p>Operational Hours: Mon–Sat, 10:00 AM – 7:00 PM IST</p>
             </div>
           </div>

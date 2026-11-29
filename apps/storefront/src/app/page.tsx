@@ -1,307 +1,305 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
-import { FEATURED_PRODUCTS } from '@/data/products';
 import {
-  ArrowRight,
   Heart,
+  ArrowRight,
   ShieldCheck,
-  Truck,
+  CreditCard,
   RotateCcw,
+  Truck,
+  Star,
+  ChevronRight,
 } from 'lucide-react';
-
-// Exact 6 category items from reference mockup
-const CATEGORY_ITEMS = [
-  {
-    name: 'Watches',
-    handle: 'watches',
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=150&q=80',
-  },
-  {
-    name: 'Sunglasses',
-    handle: 'sunglasses',
-    image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=150&q=80',
-  },
-  {
-    name: 'Belts',
-    handle: 'belts',
-    image: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=150&q=80',
-  },
-  {
-    name: 'Purses',
-    handle: 'purses',
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=150&q=80',
-  },
-  {
-    name: 'Hoodies',
-    handle: 'hoodies',
-    image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=150&q=80',
-  },
-  {
-    name: 'Sports Shoes',
-    handle: 'sports-shoes',
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=300&q=80',
-    circleImage: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=150&q=80',
-  },
-];
 
 export default function HomePage() {
   const { addItem } = useCart();
+  const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
 
-  // Curated items from reference mockup with exact pricing and discount badges
-  const trendingItems = [
+  const toggleWishlist = (id: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  // 5 Quick Categories from Reference Mockup
+  const quickCategories = [
+    { name: 'Watches', href: '/collections/watches', image: '/images/extracted/quick-watches.png' },
+    { name: 'Sunglasses', href: '/collections/sunglasses', image: '/images/extracted/quick-sunglasses.png' },
+    { name: 'Belts', href: '/collections/belts', image: '/images/extracted/quick-belts.png' },
+    { name: 'Purses', href: '/collections/purses', image: '/images/extracted/quick-purses.png' },
+    { name: 'Hoodies & More', href: '/collections/hoodies', image: '/images/extracted/quick-hoodies.png' },
+  ];
+
+  // 4 Category Cards from Reference Mockup
+  const categoryCards = [
+    { name: 'Watches', href: '/collections/watches', image: '/images/extracted/cat-card-watches.png' },
+    { name: 'Sunglasses', href: '/collections/sunglasses', image: '/images/extracted/cat-card-sunglasses.png' },
+    { name: 'Belts', href: '/collections/belts', image: '/images/extracted/cat-card-belts.png' },
+    { name: 'Purses', href: '/collections/purses', image: '/images/extracted/cat-card-purses.png' },
+  ];
+
+  // Best Sellers from Reference Mockup
+  const bestSellers = [
     {
-      id: 'prod_watch_01',
-      variantId: 'var_watch_01_fossil',
+      id: 'fossil-chrono',
       title: "Fossil Chronograph Men's Watch",
-      handle: 'heritage-minimalist-chronograph-watch',
-      category: 'Watches',
+      rating: '4.8 (1.2K)',
       price: 12999,
       originalPrice: 16999,
       discount: '23% OFF',
-      image: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=400&q=80',
-      variantTitle: 'Silver Black Stainless Steel',
+      image: '/images/extracted/bestseller_watch_fossil.png',
+      href: '/products/heritage-minimalist-chronograph-watch',
     },
     {
-      id: 'prod_sunglasses_01',
-      variantId: 'var_sunglasses_01_rayban',
-      title: "Ray-Ban Wayfarer Classic",
-      handle: 'milano-acetate-square-sunglasses',
-      category: 'Sunglasses',
-      price: 5499,
-      originalPrice: 6999,
-      discount: '18% OFF',
-      image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=400&q=80',
-      variantTitle: 'Black Matte / UV400 Polarized',
-    },
-    {
-      id: 'prod_hoodie_01',
-      variantId: 'var_hoodie_01_classic',
-      title: 'Classic Heavyweight Hoodie',
-      handle: 'heavyweight-loopback-terry-hoodie',
-      category: 'Hoodies',
-      price: 1999,
-      originalPrice: 2499,
+      id: 'casio-edifice',
+      title: 'Casio Edifice Chronograph',
+      rating: '4.6 (842)',
+      price: 9999,
+      originalPrice: 12499,
       discount: '20% OFF',
-      image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=400&q=80',
-      variantTitle: 'Washed Charcoal Black / Relaxed Fit',
+      image: '/images/extracted/bestseller_watch_casio.png',
+      href: '/products/heritage-minimalist-chronograph-watch',
+    },
+    {
+      id: 'dw-classic',
+      title: 'Daniel Wellington Classic',
+      rating: '4.7 (519)',
+      price: 11499,
+      originalPrice: 13499,
+      discount: '15% OFF',
+      image: '/images/extracted/bestseller_watch_dw.png',
+      href: '/products/heritage-minimalist-chronograph-watch',
     },
   ];
 
+  // New Arrivals from Reference Mockup
+  const newArrivals = [
+    {
+      id: 'new-titan',
+      title: "Titan Chronograph Men's Watch",
+      price: 8999,
+      image: '/images/extracted/new_img_titan-watch.png',
+      href: '/products/heritage-minimalist-chronograph-watch',
+    },
+    {
+      id: 'new-wayfarer',
+      title: 'Wayfarer Sunglasses',
+      price: 3499,
+      image: '/images/extracted/new_img_wayfarer.png',
+      href: '/collections/sunglasses',
+    },
+    {
+      id: 'new-belt',
+      title: 'Premium Leather Belt',
+      price: 1999,
+      image: '/images/extracted/new_img_leather-belt.png',
+      href: '/collections/belts',
+    },
+    {
+      id: 'new-hoodie',
+      title: 'Classic Hoodie (Unisex)',
+      price: 1999,
+      image: '/images/extracted/new_img_classic-hoodie.png',
+      href: '/collections/hoodies',
+    },
+  ];
+
+  // Trending Collections
+  const trendingCollections = [
+    { name: 'Everyday Essentials', image: '/images/extracted/trending-essentials.png', href: '/collections/watches' },
+    { name: 'Premium Picks', image: '/images/extracted/trending-premium.png', href: '/collections/sunglasses' },
+    { name: 'Gift Collection', image: '/images/extracted/trending-gift.png', href: '/collections/watches' },
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-7 pb-6 sm:pb-12 bg-white overflow-x-hidden">
-      {/* 1. Hero Luxury Banner (Screen 2 Home from Master Design) */}
-      <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-2 sm:pt-4">
-        <div className="relative bg-[#0d0d10] text-white rounded-2xl sm:rounded-3xl overflow-hidden shadow-md">
-          <div className="grid grid-cols-12 items-center min-h-[210px] sm:min-h-[320px] lg:min-h-[380px] p-4 sm:p-8 lg:p-10 relative">
+    <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-10">
+      
+      {/* 1. HERO BANNER (Exact dark magma watch presentation) */}
+      <section className="pt-2 sm:pt-4">
+        <div className="relative rounded-3xl overflow-hidden bg-[#0c0c0e] border border-[#222] shadow-2xl">
+          <div className="grid grid-cols-1 md:grid-cols-2 items-center">
             {/* Left Content */}
-            <div className="col-span-7 space-y-1.5 sm:space-y-3 z-10 pr-2">
-              <span className="text-[10px] sm:text-xs font-serif uppercase tracking-[0.25em] text-gray-300 font-medium block">
+            <div className="p-6 sm:p-10 z-10 space-y-3 sm:space-y-4">
+              <span className="text-white text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase block">
                 PREMIUM
               </span>
-              <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-tight uppercase">
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-looktop-orange leading-none">
                 WATCHES
               </h1>
-              <p className="text-[11px] sm:text-xs text-gray-400 font-normal leading-relaxed max-w-[170px] sm:max-w-xs">
+              <div className="w-12 h-1 bg-looktop-orange rounded-full" />
+              <p className="text-stone-300 text-sm sm:text-base font-normal max-w-xs sm:max-w-md">
                 Timeless Styles for Every Occasion
               </p>
-              <div className="pt-2 sm:pt-3">
+              <div className="pt-2">
                 <Link
                   href="/collections/watches"
-                  className="inline-flex items-center space-x-1.5 border border-white/80 rounded-md sm:rounded-lg px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-white hover:bg-looktop-orange hover:border-looktop-orange transition-all"
+                  className="inline-flex items-center gap-2 bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold text-sm sm:text-base px-6 py-3 rounded-full shadow-lg transition-transform active:scale-95"
                 >
-                  <span>Shop Watches</span>
-                  <span className="text-xs">→</span>
+                  Shop Watches →
                 </Link>
               </div>
             </div>
 
-            {/* Right Watch Close-up Visual */}
-            <div className="col-span-5 relative h-44 sm:h-64 lg:h-80 flex items-center justify-end overflow-hidden">
-              <div className="relative w-full h-full max-w-[200px] sm:max-w-[300px]">
+            {/* Right Watch Showcase on Volcanic Rock */}
+            <div className="relative h-64 sm:h-96 w-full flex items-center justify-center">
+              <div className="relative w-full h-full">
                 <Image
-                  src="https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=700&q=85"
+                  src="/images/extracted/hero-banner.png"
                   alt="Premium Chronograph Watch"
                   fill
                   priority
-                  className="object-cover object-center scale-110 translate-x-2"
-                  sizes="(max-width: 640px) 160px, 300px"
+                  className="object-cover object-right"
+                  sizes="(max-width: 768px) 100vw, 50vw"
                 />
               </div>
             </div>
-
-            {/* Carousel Pagination Dots */}
-            <div className="absolute bottom-2.5 left-0 right-0 flex items-center justify-center space-x-1.5 z-20">
-              <span className="w-4 h-1 bg-looktop-orange rounded-full transition-all"></span>
-              <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
-              <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
-              <span className="w-1.5 h-1 bg-white/40 rounded-full"></span>
-            </div>
           </div>
+        </div>
+
+        {/* 4 Pagination Dots */}
+        <div className="flex items-center justify-center gap-2 pt-3">
+          <span className="w-5 h-2 bg-looktop-orange rounded-full" />
+          <span className="w-2 h-2 bg-stone-700 rounded-full" />
+          <span className="w-2 h-2 bg-stone-700 rounded-full" />
+          <span className="w-2 h-2 bg-stone-700 rounded-full" />
         </div>
       </section>
 
-      {/* 2. Circular Category Icons Row (Exact 6 rounded circle avatars) */}
-      <section className="px-3 max-w-7xl mx-auto">
-        <div className="grid grid-cols-6 gap-1 w-full text-center">
-          {CATEGORY_ITEMS.map((cat) => (
+      {/* 2. QUICK CATEGORY ICONS ROW (5 Squircles) */}
+      <section>
+        <div className="grid grid-cols-5 gap-2 sm:gap-4">
+          {quickCategories.map((cat) => (
             <Link
-              key={cat.handle}
-              href={`/collections/${cat.handle}`}
+              key={cat.name}
+              href={cat.href}
               className="flex flex-col items-center group cursor-pointer"
             >
-              {/* Circle Avatar */}
-              <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto rounded-full bg-[#f2f2f4] p-1 flex items-center justify-center overflow-hidden border border-stone-200/50 group-hover:border-looktop-orange transition-all shadow-2xs group-hover:scale-105">
-                <div className="relative w-full h-full rounded-full overflow-hidden">
+              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-[#161618] border border-[#2c2c2e] group-hover:border-looktop-orange rounded-2xl flex items-center justify-center p-2 relative overflow-hidden transition-all shadow-md">
+                <div className="relative w-full h-full">
                   <Image
-                    src={cat.circleImage}
+                    src={cat.image}
                     alt={cat.name}
                     fill
-                    className="object-cover object-center"
-                    sizes="64px"
-                    priority
+                    className="object-contain"
+                    sizes="80px"
                   />
                 </div>
               </div>
-              {/* Text Label */}
-              <span className="text-[9px] sm:text-xs font-semibold text-looktop-black mt-1 leading-tight group-hover:text-looktop-orange transition-colors block text-center">
-                {cat.name === 'Sports Shoes' ? (
-                  <>
-                    Sports<br />Shoes
-                  </>
-                ) : (
-                  cat.name
-                )}
+              <span className="text-[11px] sm:text-xs text-stone-300 font-medium mt-1.5 text-center leading-tight group-hover:text-looktop-orange">
+                {cat.name}
               </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* 3. "Shop by Category" Section (Exact 2-Column Warm Beige Cards) */}
-      <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-2">
-        {/* Section Header */}
+      {/* 3. SHOP BY CATEGORY (2x2 Warm Beige Cards) */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base sm:text-lg font-bold text-looktop-black">
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
             Shop by Category
           </h2>
           <Link
-            href="/collections"
-            className="text-xs font-semibold text-looktop-black hover:text-looktop-orange flex items-center transition-colors"
+            href="/collections/watches"
+            className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
           >
-            <span>View All</span>
-            <span className="ml-1 text-xs">→</span>
+            View All →
           </Link>
         </div>
 
-        {/* 2-Column Grid (6 Cards) */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
-          {CATEGORY_ITEMS.map((cat) => (
+        <div className="grid grid-cols-2 gap-3 sm:gap-6">
+          {categoryCards.map((cat) => (
             <Link
-              key={cat.handle}
-              href={`/collections/${cat.handle}`}
-              className="bg-looktop-beige rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between h-20 sm:h-24 group hover:shadow-xs transition-all relative overflow-hidden border border-stone-200/40"
+              key={cat.name}
+              href={cat.href}
+              className="relative rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] border border-stone-800 shadow-md hover:scale-[1.01] transition-transform group"
             >
-              {/* Category Name & Arrow */}
-              <div className="z-10 flex items-center space-x-1 pl-1">
-                <span className="text-xs sm:text-sm font-bold text-looktop-black group-hover:text-looktop-orange transition-colors leading-tight">
-                  {cat.name}
-                </span>
-                <span className="text-xs font-bold text-looktop-black group-hover:text-looktop-orange group-hover:translate-x-0.5 transition-transform">
-                  →
-                </span>
-              </div>
-
-              {/* Product Photo */}
-              <div className="relative w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 -mr-1">
-                <Image
-                  src={cat.image}
-                  alt={cat.name}
-                  fill
-                  className="object-cover object-center rounded-lg group-hover:scale-105 transition-transform duration-300"
-                  sizes="80px"
-                  priority
-                />
-              </div>
+              <Image
+                src={cat.image}
+                alt={cat.name}
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-300"
+                sizes="(max-width: 640px) 50vw, 33vw"
+              />
             </Link>
           ))}
         </div>
       </section>
 
-      {/* 4. "Trending Now 🔥" Section (Exact 3 Cards from mockup) */}
-      <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-2">
-        {/* Section Header */}
+      {/* 4. BEST SELLERS SECTION */}
+      <section className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base sm:text-lg font-bold text-looktop-black flex items-center">
-            <span>Trending Now</span>
-            <span className="ml-1 text-base">🔥</span>
-          </h2>
+          <div className="flex items-center">
+            <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
+            <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              Best Sellers
+            </h2>
+          </div>
           <Link
-            href="/collections"
-            className="text-xs font-semibold text-looktop-black hover:text-looktop-orange flex items-center transition-colors"
+            href="/collections/watches"
+            className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
           >
-            <span>View All</span>
-            <span className="ml-1 text-xs">→</span>
+            View All →
           </Link>
         </div>
 
-        {/* 3 Product Cards matching the exact bottom cards in the reference mockup */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          {trendingItems.map((product) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6">
+          {bestSellers.map((item) => (
             <div
-              key={product.id}
-              className="bg-[#f6f6f6] rounded-xl sm:rounded-2xl p-2 sm:p-3 flex flex-col justify-between border border-stone-200/50 group hover:shadow-xs transition-all relative"
+              key={item.id}
+              className="bg-[#141416] border border-[#242426] hover:border-looktop-orange/60 rounded-2xl p-3 flex flex-col justify-between transition-all group relative shadow-md"
             >
-              {/* Image Container with Exact Circular Heart in Top Right */}
-              <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-white mb-1.5">
-                <Image
-                  src={product.image}
-                  alt={product.title}
-                  fill
-                  className="object-cover object-center group-hover:scale-105 transition-transform duration-300"
-                  sizes="(max-width: 640px) 110px, 200px"
-                  priority
-                />
-                {/* Heart / Wishlist Button - Exact 24x24 Circular Shape */}
+              {/* Product Top: Wishlist & Rating */}
+              <div className="relative">
                 <button
                   type="button"
-                  className="icon-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/90 backdrop-blur-xs text-looktop-black hover:text-red-500 hover:fill-red-500 transition-colors shadow-2xs flex items-center justify-center p-0 z-10"
-                  aria-label="Save to Wishlist"
+                  onClick={(e) => toggleWishlist(item.id, e)}
+                  className="absolute top-1 right-1 z-10 p-1 text-white hover:text-looktop-orange"
+                  aria-label="Wishlist"
                 >
-                  <Heart className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <Heart
+                    className={`w-4 h-4 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-white'}`}
+                  />
                 </button>
+
+                <Link href={item.href} className="block relative h-36 sm:h-48 w-full">
+                  <Image
+                    src={item.image}
+                    alt={item.title}
+                    fill
+                    className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+                    sizes="(max-width: 640px) 50vw, 33vw"
+                  />
+                </Link>
+
+                <div className="absolute bottom-1 left-1 bg-black/80 backdrop-blur-xs border border-stone-800 text-[10px] sm:text-xs text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <Star className="w-3 h-3 fill-looktop-orange text-looktop-orange" />
+                  <span>{item.rating}</span>
+                </div>
               </div>
 
-              {/* Title, Price & Discount Badge */}
-              <div className="space-y-0.5">
-                <Link
-                  href={`/products/${product.handle}`}
-                  className="font-medium text-[11px] sm:text-xs text-looktop-black line-clamp-1 hover:text-looktop-orange transition-colors block"
-                >
-                  {product.title}
+              {/* Product Meta & Pricing */}
+              <div className="pt-2.5 space-y-1">
+                <Link href={item.href} className="block">
+                  <h3 className="text-xs sm:text-sm font-medium text-white line-clamp-1 group-hover:text-looktop-orange">
+                    {item.title}
+                  </h3>
                 </Link>
-                <div className="flex flex-wrap items-baseline gap-1">
-                  <span className="text-[11px] sm:text-xs font-extrabold text-looktop-black font-price">
-                    ₹{product.price.toLocaleString('en-IN')}
+
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="text-sm sm:text-base font-bold text-white">
+                    ₹{item.price.toLocaleString('en-IN')}
                   </span>
-                  {product.originalPrice && (
-                    <span className="text-[9px] text-gray-400 line-through font-price">
-                      ₹{product.originalPrice.toLocaleString('en-IN')}
-                    </span>
-                  )}
-                  {product.discount && (
-                    <span className="text-[8px] font-bold text-red-600 bg-red-50 px-1 rounded">
-                      {product.discount}
-                    </span>
-                  )}
+                  <span className="text-[11px] sm:text-xs text-stone-500 line-through">
+                    ₹{item.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                  <span className="bg-looktop-orange text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded">
+                    {item.discount}
+                  </span>
                 </div>
               </div>
             </div>
@@ -309,32 +307,170 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. Trust Badges / Value Proposition */}
-      <section className="px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-2">
-        <div className="bg-[#faf9f6] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 border border-stone-200/60 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-looktop-black">
-          <div className="flex items-center space-x-2">
-            <ShieldCheck className="w-4 h-4 text-looktop-orange flex-shrink-0" />
+      {/* 5. EXCLUSIVE OFFERS PROMO BANNER */}
+      <section className="pt-2">
+        <Link
+          href="/collections/watches"
+          className="block relative rounded-3xl overflow-hidden aspect-[21/9] sm:aspect-[24/8] border border-orange-500/30 shadow-2xl hover:scale-[1.008] transition-transform"
+        >
+          <Image
+            src="/images/extracted/exclusive-offer-banner.png"
+            alt="Exclusive Offers - Up to 40% OFF"
+            fill
+            className="object-cover"
+            sizes="(max-width: 1024px) 100vw, 1200px"
+          />
+        </Link>
+      </section>
+
+      {/* 6. NEW ARRIVALS SECTION */}
+      <section className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
+            <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              New Arrivals
+            </h2>
+          </div>
+          <Link
+            href="/collections/watches"
+            className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
+          >
+            View All →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          {newArrivals.map((item) => (
+            <div
+              key={item.id}
+              className="bg-[#141416] border border-[#242426] hover:border-looktop-orange/60 rounded-2xl p-3 flex flex-col justify-between transition-all group relative shadow-md"
+            >
+              <div className="relative">
+                <span className="absolute top-1 left-1 z-10 bg-looktop-orange text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
+                  New
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => toggleWishlist(item.id, e)}
+                  className="absolute top-1 right-1 z-10 p-1 text-white hover:text-looktop-orange"
+                  aria-label="Wishlist"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-white'}`}
+                  />
+                </button>
+
+                <Link href={item.href} className="block relative h-32 sm:h-40 w-full">
+                  <Image
+                    src={item.image}
+                    alt={item.title}
+                    fill
+                    className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+                    sizes="(max-width: 640px) 50vw, 25vw"
+                  />
+                </Link>
+              </div>
+
+              <div className="pt-2 space-y-1">
+                <Link href={item.href} className="block">
+                  <h3 className="text-xs sm:text-sm font-medium text-white line-clamp-1 group-hover:text-looktop-orange">
+                    {item.title}
+                  </h3>
+                </Link>
+                <p className="text-sm sm:text-base font-bold text-white">
+                  ₹{item.price.toLocaleString('en-IN')}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. TRENDING COLLECTIONS */}
+      <section className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
+            <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+              Trending Collections
+            </h2>
+          </div>
+          <Link
+            href="/collections/watches"
+            className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
+          >
+            View All →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {trendingCollections.map((col) => (
+            <Link
+              key={col.name}
+              href={col.href}
+              className="relative rounded-2xl overflow-hidden aspect-[16/7] border border-stone-800 shadow-md group hover:scale-[1.01] transition-transform"
+            >
+              <Image
+                src={col.image}
+                alt={col.name}
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-300"
+                sizes="(max-width: 640px) 100vw, 33vw"
+              />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 8. WHY SHOP WITH LOOKTOP? */}
+      <section className="pt-2">
+        <div className="flex items-center mb-3">
+          <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+            Why Shop with LOOKTOP?
+          </h2>
+        </div>
+
+        <div className="bg-[#121214] border border-[#222] rounded-2xl p-4 sm:p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-looktop-orange/30 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-looktop-orange" />
+            </div>
             <div>
-              <p className="font-bold text-[11px]">100% Owned Curated Inventory</p>
-              <p className="text-[10px] text-gray-500">Inspected at Bhiwandi Hub</p>
+              <p className="text-xs sm:text-sm font-bold text-white">Authentic Products</p>
             </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <Truck className="w-4 h-4 text-looktop-orange flex-shrink-0" />
+
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-looktop-orange/30 flex items-center justify-center shrink-0">
+              <CreditCard className="w-5 h-5 text-looktop-orange" />
+            </div>
             <div>
-              <p className="font-bold text-[11px]">Complimentary Shipping</p>
-              <p className="text-[10px] text-gray-500">Free delivery on orders above ₹999</p>
+              <p className="text-xs sm:text-sm font-bold text-white">Secure Payments</p>
             </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <RotateCcw className="w-4 h-4 text-looktop-orange flex-shrink-0" />
+
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-looktop-orange/30 flex items-center justify-center shrink-0">
+              <RotateCcw className="w-5 h-5 text-looktop-orange" />
+            </div>
             <div>
-              <p className="font-bold text-[11px]">7-Day Size Exchanges</p>
-              <p className="text-[10px] text-gray-500">Reverse pickup across India</p>
+              <p className="text-xs sm:text-sm font-bold text-white">Easy Returns</p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-looktop-orange/30 flex items-center justify-center shrink-0">
+              <Truck className="w-5 h-5 text-looktop-orange" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold text-white">Reliable Delivery</p>
             </div>
           </div>
         </div>
       </section>
+
     </div>
   );
 }

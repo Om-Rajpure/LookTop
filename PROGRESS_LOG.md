@@ -110,9 +110,82 @@
 
 ---
 
-## Session Update: Complete 12-Screen Master Design Implementation & Dual Official Logos
+## Session Update: Final Visual Reference Alignment with 13 Master Mockups & Official Logos (29 Nov 2026)
 
-### 1. Dual Official Brand Logos Extracted & Integrated
+### 1. Official Brand Logos Composition
+- Integrated official `wolf logo.jpeg` and `Text logo.jpeg` into pixel-perfect high-resolution brand assets:
+  - `looktop-header-dark.png` (Wolf Head emblem with orange accents positioned alongside italic `LOOKTOP ®` wordmark with signature orange 'K' leg on pure obsidian background).
+  - Scaled with exact 1.75:1 wolf-to-wordmark height ratio and baseline alignment extracted from master mobile mockups.
+
+### 2. 13 Master Screens Alignment
+1. **Home Screen 1 (`home screen 1.jpeg`):**
+   - Obsidian `#000000` header with hamburger, official Wolf + Wordmark logo, search, wishlist (badge 3), and cart (badge 2).
+   - Volcanic rock & magma chronograph watch hero banner with `PREMIUM WATCHES`, orange divider bar, subtitle, solid orange `Shop Watches →` button, and 4 pagination dots.
+   - 5 dark squircle quick category cards (`Watches`, `Sunglasses`, `Belts`, `Purses`, `Hoodies & More`).
+   - 2x2 grid of warm beige category cards (`Watches →`, `Sunglasses →`, `Belts →`, `Purses →`).
+2. **Home Screen 2 (`home screen 2.jpeg`):**
+   - `| Best Sellers` with 3 dark watch cards (Fossil Chronograph `★ 4.8`, Casio Edifice `★ 4.6`, Daniel Wellington `★ 4.7`) with ratings, prices, and discount badges.
+   - `UP TO 40% OFF` Exclusive Offers promo banner with watch on volcanic rock and `Shop Now →` button.
+   - `| New Arrivals` 4 dark cards with orange `New` badges.
+   - `| Trending Collections` 3 cards (`Everyday Essentials`, `Premium Picks`, `Gift Collection` with wolf logo gift box).
+   - `| Why Shop with LOOKTOP?` 4 trust pillars with orange line icons.
+3. **Products Listing (`products.jpeg`):**
+   - Subheader `< Watches (124 Products)` with `Filter` and `Sort: Popular v` pill buttons.
+   - 2-column grid of white rounded cards with watch photos, wishlist hearts, titles, prices, and red/orange discount badges.
+4. **Single Product Details (`single product.jpeg`):**
+   - Magma watch showcase with `🔥 23% OFF` badge and `1 / 6` counter.
+   - 5 squircle gallery thumbnails with active orange border.
+   - Title, rating `★ 4.8 (1,246 Reviews) | ✓ 100% Authentic`.
+   - Price block `₹12,999` `₹16,999` `23% OFF`.
+   - Color swatches with active white ring.
+   - 4 value props (Premium Quality, 1 Year Warranty, Easy Returns, Free Delivery).
+   - Prepaid coupon card `Get Flat 10% OFF on Prepaid Orders >`.
+   - Sticky bottom action bar with `Add to Cart` and `⚡ Buy Now` orange button.
+5. **Cart (`cart.jpeg`):**
+   - White sheet container on dark background: `Your Cart (3 Items)` and `♡ Move to Wishlist`.
+   - 3 cart items with quantity steppers `[- 1 +]` and trash actions.
+   - Apply coupon card with ticket icon.
+   - Price details card with ₹15,997 total and ₹4,500 savings box.
+   - `Proceed to Checkout →` solid orange button.
+6. **Checkout Step 1 (`check out.jpeg`):**
+   - 3-step progress bar (1 Address ✓, 2 Payment, 3 Review).
+   - Delivery address card with `✏ Change` and `+ Add New Address` button.
+   - Delivery options with Standard Delivery Free selected in soft peach container with orange border.
+   - Order summary strip (3 thumbnails) and price details.
+   - `Continue to Payment →` solid orange button.
+7. **Checkout Step 2 (`checkout 2.jpeg`):**
+   - 6 payment methods (UPI, Credit/Debit Card, Net Banking, Wallets, BNPL, COD) with UPI selected with orange border.
+   - `100% Secure Payments` encryption banner.
+   - `🔒 Pay ₹15,997 Securely →` solid orange button linking to order confirmation.
+8. **Order Success (`order success.jpeg`):**
+   - Green checkmark with festive confetti burst.
+   - `Order Placed Successfully!`, Order ID `#LL12873946`, Date, Total ₹15,997, UPI payment.
+   - Order summary thumbnails with `×1` badges.
+   - Delivery estimate card and 5-step order timeline.
+   - `Track Order` and `Continue Shopping →` buttons.
+9. **Order Tracking (`order tracking.jpeg`):**
+   - Order meta strip with 3 item thumbnails.
+   - 5-step vertical timeline with active `Out for Delivery` highlighted in warm peach card with truck icon.
+   - 3D delivery scooter rider in orange with LookTop box.
+   - Delivery address, expected delivery bar with `● Out for Delivery` orange pill.
+   - `📞 Contact Support` and `📍 Track on Map` buttons.
+10. **My Account (`my account.jpeg`):**
+    - Profile card with Om Rajpure avatar, contact info, and `✏ Edit Profile >` button.
+    - 4 stat tiles: 12 Orders, 18 Wishlist, 6 Reviews, 750 LookTop Coins.
+    - Active order `#LL12873946` card.
+    - 8 navigation menu rows with orange icons.
+11. **Returns & Exchange (`return.jpeg`):**
+    - `⇄ Request Return` and `⇄ Request Exchange` segmented tabs.
+    - Order `#LL12873946` delivered banner.
+    - Item checkboxes (watch checked), reason dropdown, pickup details address.
+    - 3 value badges (7-Day Return Window, Easy & Hassle-Free, Full Refund after Pickup).
+    - `Continue →` solid orange button.
+12. **Admin & Access Control (`admin 1.jpeg` & `admin 2.jpeg`):**
+    - Switch Role mode with 5 distinct roles and avatars.
+    - Admin Dashboard mode with Welcome Om banner, 4 growth stats, role access overview pills, and 6 quick actions.
+    - Access Control & Role Matrix with 11 modules and permission badges.
+13. **Mobile Bottom Navigation Bar:**
+    - Dark obsidian bar with Home (active indicator line), Shop, Wishlist, Cart (badge), and Account.
 - **Logo A (Wordmark):** Bold italicized `LOOKTOP®` with fiery orange angled slash in `K` (`looktop-wordmark-white.png`, `looktop-wordmark-black.png`).
 - **Logo B (Emblem):** Geometric wolf/fox head facing right with layered silver-white fur and fiery orange throat accent (`looktop-wolf-trans.png`).
 - **Header Lockup:** Combined horizontal wolf emblem + wordmark (`looktop-header-light.png`, `looktop-header-dark.png`).

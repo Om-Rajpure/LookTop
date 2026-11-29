@@ -17,8 +17,8 @@ html {
 }
 
 body {
-  background-color: var(--color-ivory);
-  color: var(--color-black);
+  background-color: #000000;
+  color: #FFFFFF;
   font-family: var(--font-inter);
   overflow-x: hidden;
   margin: 0;

@@ -142,11 +142,8 @@ export default function Header() {
                 <Link
                   key={cat.id}
                   href={`/collections/${cat.handle}`}
-                <Link
-                  key={cat.id}
-                  href={`/collections/${cat.handle}`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 rounded-lg bg-stone-100 hover:bg-orange-50 hover:text-looktop-orange text-xs font-semibold text-looktop-black transition-colors"
+                  className="px-3 py-2 rounded-lg bg-stone-900 hover:bg-white/10 hover:text-looktop-orange text-xs font-semibold text-stone-200 transition-colors"
                 >
                   {cat.name}
                 </Link>

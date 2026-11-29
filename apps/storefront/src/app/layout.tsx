@@ -71,7 +71,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${manrope.variable} ${inter.variable} ${playfair.variable}`}>
-      <body className="min-h-screen flex flex-col bg-looktop-ivory text-looktop-black selection:bg-looktop-champagne selection:text-looktop-black">
+      <body className="min-h-screen flex flex-col bg-black text-white selection:bg-looktop-orange selection:text-white">
         <CartProvider>
           <Header />
           <main className="flex-1 pb-20 md:pb-0">{children}</main>
