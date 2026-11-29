@@ -1,0 +1,64 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Home, Grid, Search, Heart, ShoppingBag } from 'lucide-react';
+import { useCart } from '@/context/CartContext';
+
+export default function MobileBottomNav() {
+  const pathname = usePathname();
+  const { itemCount, setIsCartOpen } = useCart();
+
+  // Hide mobile bottom navigation on the internal unified dashboard routes
+  if (pathname.startsWith('/dashboard')) {
+    return null;
+  }
+
+  const navLinks = [
+    { label: 'Home', href: '/', icon: Home },
+    { label: 'Shop', href: '/collections', icon: Grid },
+    { label: 'Wishlist', href: '/wishlist', icon: Heart },
+  ];
+
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-looktop-ivory/95 backdrop-blur-md border-t border-looktop-stone md:hidden">
+      <div className="flex items-center justify-around h-16 px-2">
+        {navLinks.map((link) => {
+          const Icon = link.icon;
+          const isActive = pathname === link.href;
+          return (
+            <Link
+              key={link.label}
+              href={link.href}
+              className={`flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] transition-colors ${
+                isActive ? 'text-looktop-champagne font-semibold' : 'text-looktop-slate'
+              }`}
+            >
+              <Icon className="w-5 h-5 mb-1" />
+              <span className="text-[10px] tracking-tight">{link.label}</span>
+            </Link>
+          );
+        })}
+
+        {/* Bag Button with badge */}
+        <button
+          type="button"
+          onClick={() => setIsCartOpen(true)}
+          className="flex flex-col items-center justify-center flex-1 min-h-[44px] min-w-[44px] text-looktop-slate relative hover:text-looktop-champagne transition-colors"
+          aria-label="Open Cart"
+        >
+          <div className="relative">
+            <ShoppingBag className="w-5 h-5 mb-1" />
+            {itemCount > 0 && (
+              <span className="absolute -top-1.5 -right-2 bg-looktop-black text-looktop-ivory text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                {itemCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] tracking-tight">Bag</span>
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -12,9 +12,9 @@
 | Phase        | Phase Name                                   | Status          | Started Date | Target Completion | Verified By              |
 | ------------ | -------------------------------------------- | --------------- | ------------ | ----------------- | ------------------------ |
 | **Phase 0**  | Project Intake & Specification Audit         | **COMPLETED**   | 29 Nov 2026  | 29 Nov 2026       | Founder / Lead Architect |
-| **Phase 1**  | Repository, Tooling & Environment Foundation | **IN PROGRESS** | 29 Nov 2026  | -                 | Lead Architect           |
-| **Phase 2**  | Architecture & Medusa Core                   | NOT STARTED     | -            | -                 | -                        |
-| **Phase 3**  | Design System & Storefront Foundation        | NOT STARTED     | -            | -                 | -                        |
+| **Phase 1**  | Repository, Tooling & Environment Foundation | **COMPLETED**   | 29 Nov 2026  | 29 Nov 2026       | Lead Architect           |
+| **Phase 2**  | Architecture & Medusa Core                   | **COMPLETED**   | 29 Nov 2026  | 29 Nov 2026       | Lead Architect           |
+| **Phase 3**  | Design System & Storefront Foundation        | **IN PROGRESS** | 29 Nov 2026  | -                 | Lead Architect           |
 | **Phase 4**  | Catalog, Collections & Product Experience    | NOT STARTED     | -            | -                 | -                        |
 | **Phase 5**  | Cart, Checkout & Payments                    | NOT STARTED     | -            | -                 | -                        |
 | **Phase 6**  | Inventory, Orders & Fulfilment Operations    | NOT STARTED     | -            | -                 | -                        |

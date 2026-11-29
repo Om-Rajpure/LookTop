@@ -17,6 +17,9 @@
 2. **Acquisition Engine:** High-converting, direct-to-product landing pages from Meta (Instagram & Facebook) advertising, paid search, SEO, and organic social channels.
 3. **Core Brand Identity:** Refined, understated luxury and editorial minimalism. Warm, tactile, and uncluttered.
 4. **Trust & Operational Reliability:** Strict prevention of overselling, zero duplicate charges/orders, transparent pricing, verified GST invoicing, full Legal Metrology compliance, and controlled, risk-managed Cash on Delivery (COD).
+5. **Two Application Surfaces (Document v1.2 Authority):**
+   - **Customer Storefront:** Public mobile-first e-commerce experience for shoppers.
+   - **Unified LookTop Dashboard:** One shared internal application for all authorised staff, supporting three switchable work roles (**Support**, **Operations**, **Admin**) under a single staff authentication system. No separate dashboards, panels, or login systems.
 
 ---
 
