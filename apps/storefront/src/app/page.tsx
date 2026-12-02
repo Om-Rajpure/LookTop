@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 import HeroCarousel from '@/components/home/HeroCarousel';
+import PromoBanner from '@/components/home/PromoBanner';
 import { STOREFRONT_CATEGORIES } from '@/data/categories';
 import {
   Heart,
@@ -262,20 +263,7 @@ export default function HomePage() {
       </section>
 
       {/* 5. EXCLUSIVE OFFERS PROMO BANNER */}
-      <section className="pt-2">
-        <Link
-          href="/collections/watches"
-          className="block relative rounded-3xl overflow-hidden aspect-[21/9] sm:aspect-[24/8] border border-orange-500/30 shadow-2xl hover:scale-[1.008] transition-transform"
-        >
-          <Image
-            src="/images/extracted/exclusive-offer-banner.png"
-            alt="Exclusive Offers - Up to 40% OFF"
-            fill
-            className="object-cover"
-            sizes="(max-width: 1024px) 100vw, 1200px"
-          />
-        </Link>
-      </section>
+      <PromoBanner />
 
       {/* 6. NEW ARRIVALS SECTION */}
       <section className="space-y-3 pt-2">
