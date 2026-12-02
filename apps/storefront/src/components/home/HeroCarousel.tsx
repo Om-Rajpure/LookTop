@@ -189,7 +189,7 @@ export default function HeroCarousel({ slides = HERO_SLIDES }: HeroCarouselProps
               {/* Layer 3: Controlled Multi-Stop Gradient Scrims (seamless black blend, keeps product bright on right) */}
               <div
                 aria-hidden="true"
-                className="md:hidden absolute inset-0 bg-gradient-to-r from-[#08080a] from-20% via-[#08080a]/82 via-50% to-transparent"
+                className="md:hidden absolute inset-0 bg-gradient-to-r from-[#08080a] from-20% via-[#08080a]/80 via-50% to-transparent"
               />
               <div
                 aria-hidden="true"
@@ -197,7 +197,7 @@ export default function HeroCarousel({ slides = HERO_SLIDES }: HeroCarouselProps
               />
               <div
                 aria-hidden="true"
-                className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#08080a] from-28% via-[#08080a]/75 via-46% to-transparent"
+                className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#08080a] from-25% via-[#08080a]/75 via-45% to-transparent"
               />
               <div
                 aria-hidden="true"
