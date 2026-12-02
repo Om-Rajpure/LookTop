@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 import HeroCarousel from '@/components/home/HeroCarousel';
 import PromoBanner from '@/components/home/PromoBanner';
+import TrendingCollections from '@/components/home/TrendingCollections';
 import { STOREFRONT_CATEGORIES } from '@/data/categories';
 import {
   Heart,
@@ -92,13 +93,6 @@ export default function HomePage() {
       image: '/images/extracted/new_img_classic-hoodie.png',
       href: '/collections/hoodies',
     },
-  ];
-
-  // Trending Collections
-  const trendingCollections = [
-    { name: 'Everyday Essentials', image: '/images/extracted/trending-essentials.png', href: '/collections/watches' },
-    { name: 'Premium Picks', image: '/images/extracted/trending-premium.png', href: '/collections/sunglasses' },
-    { name: 'Gift Collection', image: '/images/extracted/trending-gift.png', href: '/collections/watches' },
   ];
 
   return (
@@ -330,40 +324,7 @@ export default function HomePage() {
       </section>
 
       {/* 7. TRENDING COLLECTIONS */}
-      <section className="space-y-3 pt-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
-            <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
-              Trending Collections
-            </h2>
-          </div>
-          <Link
-            href="/collections/watches"
-            className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
-          >
-            View All →
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          {trendingCollections.map((col) => (
-            <Link
-              key={col.name}
-              href={col.href}
-              className="relative rounded-2xl overflow-hidden aspect-[16/7] border border-stone-800 shadow-md group hover:scale-[1.01] transition-transform"
-            >
-              <Image
-                src={col.image}
-                alt={col.name}
-                fill
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                sizes="(max-width: 640px) 100vw, 33vw"
-              />
-            </Link>
-          ))}
-        </div>
-      </section>
+      <TrendingCollections />
 
       {/* 8. WHY SHOP WITH LOOKTOP? */}
       <section className="pt-2">

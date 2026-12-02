@@ -37,9 +37,9 @@ export default function Header() {
 
       {/* Main Header (Exact Brand Logo & Layout from Master Design) */}
       <header className="sticky top-0 z-40 bg-black/95 backdrop-blur-md border-b border-[#1f1f23] transition-all duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between">
-          {/* Mobile Menu Button */}
-          <div className="flex items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-4">
+          {/* Mobile & Tablet Menu Button (Removed cleanly from desktop >=1024px) */}
+          <div className="flex items-center lg:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -50,29 +50,32 @@ export default function Header() {
             </button>
           </div>
 
-          {/* Official Brand Logo: Wolf Head Emblem + Wordmark */}
-          <div className="flex-1 flex justify-center lg:justify-start lg:flex-none px-1">
-            <Link href="/" className="inline-flex items-center group py-1">
-              <div className="relative h-7 sm:h-9 w-36 sm:w-48 flex items-center">
+          {/* LEFT (Desktop) / CENTER (Mobile): Official Brand Logo */}
+          <div className="flex-1 flex justify-center lg:justify-start lg:flex-none">
+            <Link href="/" className="inline-flex items-center group py-1 shrink-0">
+              <div className="relative h-7 sm:h-9 w-36 sm:w-44 lg:w-40 xl:w-44 flex items-center">
                 <Image
                   src="/images/logo/looktop-header-dark.png"
                   alt="LookTop Official Logo"
                   fill
                   priority
                   className="object-contain object-center lg:object-left group-hover:opacity-90 transition-opacity"
-                  sizes="(max-width: 640px) 160px, 200px"
+                  sizes="(max-width: 640px) 160px, 180px"
                 />
               </div>
             </Link>
           </div>
 
-          {/* Desktop Categories Navigation */}
-          <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8" aria-label="Primary categories">
+          {/* CENTER (Desktop): Six Official Category Links */}
+          <nav
+            className="hidden lg:flex flex-1 items-center justify-center space-x-4 xl:space-x-7 px-2"
+            aria-label="Primary categories"
+          >
             {CATEGORIES.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/collections/${cat.handle}`}
-                className="text-sm font-semibold text-stone-200 hover:text-looktop-orange transition-colors tracking-wide py-2 relative group whitespace-nowrap"
+                className="text-[13px] xl:text-sm font-semibold text-stone-200 hover:text-looktop-orange transition-colors tracking-wide py-2 relative group whitespace-nowrap"
               >
                 {cat.name}
                 <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-looktop-orange transition-all duration-300 group-hover:w-full" />
@@ -80,8 +83,8 @@ export default function Header() {
             ))}
           </nav>
 
-          {/* Utility Action Icons (Exact 3 Icons on Right: Search, Wishlist, Cart with Orange Badge) */}
-          <div className="flex items-center space-x-0.5 sm:space-x-3 -mr-1 sm:-mr-2">
+          {/* RIGHT: Utility Action Icons (Search, Wishlist, Account on desktop, Cart) */}
+          <div className="flex items-center space-x-0.5 sm:space-x-2 lg:space-x-1 xl:space-x-2 -mr-1 sm:-mr-2 shrink-0">
             {/* Search Trigger */}
             <button
               type="button"
