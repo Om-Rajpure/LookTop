@@ -13,12 +13,17 @@ test('Visual tokens match approved specifications', () => {
   assert.ok(typography.fonts.body.includes('Inter'));
 });
 
-test('Categories contain exactly the 6 approved categories', () => {
+test('Categories contain exactly the 6 approved categories in canonical order', () => {
   assert.equal(CATEGORIES.length, 6);
   const handles = CATEGORIES.map((c) => c.handle);
   assert.deepEqual(
-    handles.sort(),
-    ['belts', 'hoodies', 'purses', 'sports-shoes', 'sunglasses', 'watches'].sort()
+    handles,
+    ['watches', 'sunglasses', 'bags-purses', 'hoodies', 'belts', 'bottles']
+  );
+  const names = CATEGORIES.map((c) => c.name);
+  assert.deepEqual(
+    names,
+    ['Watches', 'Sunglasses', 'Bags & Purses', 'Hoodies', 'Belts', 'Bottles']
   );
 });
 

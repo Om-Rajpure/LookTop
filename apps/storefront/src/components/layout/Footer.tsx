@@ -77,8 +77,8 @@ export default function Footer() {
             </Link>
             <p className="text-xs text-stone-400 leading-relaxed max-w-sm">
               LookTop is an India-first online fashion and lifestyle destination offering carefully
-              curated watches, eyewear, leather belts, purses, heavyweight terry hoodies, and
-              athletic footwear.
+              curated watches, sunglasses, bags & purses, heavyweight hoodies, leather belts, and
+              insulated stainless-steel bottles.
             </p>
             <div className="text-xs text-stone-400 pt-2 space-y-0.5">
               <p>Email: <a href="mailto:support@looktop.in" className="text-looktop-orange hover:underline">support@looktop.in</a></p>

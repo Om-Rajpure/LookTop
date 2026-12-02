@@ -1,12 +1,15 @@
 /**
  * LookTop Official Product Categories & Attribute Schemas
- * Source: LookTop PRD v1.1 & Database Design Specification v1.0
+ * Single source of truth for the 6 official LookTop primary categories.
  */
 
 export interface CategoryDefinition {
   id: string;
   name: string;
   handle: string;
+  legacyHandles?: string[];
+  displayOrder: number;
+  tagline: string;
   description: string;
   hsnCode: string; // Indian GST HSN code
   defaultGSTRate: number; // Percentage, e.g. 18 or 12
@@ -25,6 +28,8 @@ export const CATEGORIES: CategoryDefinition[] = [
     id: 'cat_watches',
     name: 'Watches',
     handle: 'watches',
+    displayOrder: 1,
+    tagline: 'Precision Timepieces',
     description: 'Precision timepieces blending timeless aesthetics with everyday durability.',
     hsnCode: '9102',
     defaultGSTRate: 18,
@@ -64,6 +69,8 @@ export const CATEGORIES: CategoryDefinition[] = [
     id: 'cat_sunglasses',
     name: 'Sunglasses',
     handle: 'sunglasses',
+    displayOrder: 2,
+    tagline: 'UV400 Polarized',
     description: 'Iconic eyewear engineered for complete UV400 protection and effortless style.',
     hsnCode: '9004',
     defaultGSTRate: 18,
@@ -93,46 +100,12 @@ export const CATEGORIES: CategoryDefinition[] = [
     legalMetrologyRequired: true,
   },
   {
-    id: 'cat_belts',
-    name: 'Belts',
-    handle: 'belts',
-    description: 'Handcrafted genuine leather belts with custom alloy hardware.',
-    hsnCode: '4203',
-    defaultGSTRate: 18,
-    attributes: [
-      {
-        key: 'leatherType',
-        label: 'Leather Grade',
-        type: 'select',
-        options: [
-          'Full-Grain Leather',
-          'Top-Grain Leather',
-          'Reversible Dual-Tone',
-          'Braided Fabric',
-        ],
-        required: true,
-      },
-      {
-        key: 'buckleFinish',
-        label: 'Buckle Finish',
-        type: 'select',
-        options: ['Brushed Gunmetal', 'Antique Brass', 'Matte Black', 'Polished Silver'],
-        required: true,
-      },
-      {
-        key: 'width',
-        label: 'Width',
-        type: 'select',
-        options: ['32mm (Formal)', '35mm (Casual)', '38mm (Heavy-duty)'],
-        required: true,
-      },
-    ],
-    legalMetrologyRequired: true,
-  },
-  {
     id: 'cat_purses',
-    name: 'Purses & Bags',
-    handle: 'purses',
+    name: 'Bags & Purses',
+    handle: 'bags-purses',
+    legacyHandles: ['purses'],
+    displayOrder: 3,
+    tagline: 'Structured Totes & Silhouettes',
     description: 'Curated structured totes, shoulder bags, and crossbody silhouettes.',
     hsnCode: '4202',
     defaultGSTRate: 18,
@@ -174,6 +147,8 @@ export const CATEGORIES: CategoryDefinition[] = [
     id: 'cat_hoodies',
     name: 'Hoodies',
     handle: 'hoodies',
+    displayOrder: 4,
+    tagline: '420 GSM French Terry',
     description:
       'Heavyweight loopback and fleece hoodies tailored for a relaxed, luxury silhouette.',
     hsnCode: '6110',
@@ -204,62 +179,50 @@ export const CATEGORIES: CategoryDefinition[] = [
     legalMetrologyRequired: true,
   },
   {
-    id: 'cat_sports_shoes',
-    name: 'Sports Shoes',
-    handle: 'sports-shoes',
-    description:
-      'Athletic and street-luxe footwear built with responsive cushioning and breathable uppers.',
-    hsnCode: '6404',
+    id: 'cat_belts',
+    name: 'Belts',
+    handle: 'belts',
+    displayOrder: 5,
+    tagline: 'Full-Grain Leather',
+    description: 'Handcrafted genuine leather belts with custom alloy hardware.',
+    hsnCode: '4203',
     defaultGSTRate: 18,
     attributes: [
       {
-        key: 'shoeType',
-        label: 'Category',
+        key: 'leatherType',
+        label: 'Leather Grade',
         type: 'select',
         options: [
-          'Road Running',
-          'Cross-Training & Gym',
-          'Lifestyle Casual Sneaker',
-          'Walking Cushion',
+          'Full-Grain Leather',
+          'Top-Grain Leather',
+          'Reversible Dual-Tone',
+          'Braided Fabric',
         ],
         required: true,
       },
       {
-        key: 'soleMaterial',
-        label: 'Sole Technology',
+        key: 'buckleFinish',
+        label: 'Buckle Finish',
         type: 'select',
-        options: [
-          'High-Rebound EVA Midsole with Rubber Pods',
-          'Memory Foam Cushion',
-          'Vulcanized Gum Rubber',
-        ],
+        options: ['Brushed Gunmetal', 'Antique Brass', 'Matte Black', 'Polished Silver'],
         required: true,
       },
       {
-        key: 'upperMaterial',
-        label: 'Upper Material',
+        key: 'width',
+        label: 'Width',
         type: 'select',
-        options: [
-          'Breathable Engineered Jacquard Mesh',
-          'Knit Mesh with Suede Overlays',
-          'Microfiber Synthetic',
-        ],
+        options: ['32mm (Formal)', '35mm (Casual)', '38mm (Heavy-duty)'],
         required: true,
       },
     ],
     legalMetrologyRequired: true,
   },
-];
-
-/**
- * Upcoming / Expansion Categories (kept separate from the 6 core launch CATEGORIES
- * so existing top-level navigation remains unchanged until full catalog launch).
- */
-export const EXPANSION_CATEGORIES: CategoryDefinition[] = [
   {
     id: 'cat_bottles',
     name: 'Bottles',
     handle: 'bottles',
+    displayOrder: 6,
+    tagline: 'Insulated Steel Essentials',
     description:
       'Insulated stainless-steel lifestyle bottles crafted for refined everyday hydration.',
     hsnCode: '7323',
@@ -291,4 +254,11 @@ export const EXPANSION_CATEGORIES: CategoryDefinition[] = [
   },
 ];
 
-export const ALL_CATEGORIES: CategoryDefinition[] = [...CATEGORIES, ...EXPANSION_CATEGORIES];
+export const ALL_CATEGORIES: CategoryDefinition[] = CATEGORIES;
+
+export function resolveCategoryByHandle(handle: string): CategoryDefinition | undefined {
+  const normalized = handle.trim().toLowerCase();
+  return CATEGORIES.find(
+    (cat) => cat.handle === normalized || cat.legacyHandles?.includes(normalized)
+  );
+}

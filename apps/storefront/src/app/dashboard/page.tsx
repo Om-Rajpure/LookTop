@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { CATEGORIES } from '@looktop/config';
 import {
   Menu,
   Search,
@@ -34,6 +35,10 @@ import {
 export default function StaffAdminDashboard() {
   const [activeView, setActiveView] = useState<'dashboard' | 'switch-role' | 'matrix'>('dashboard');
   const [selectedRole, setSelectedRole] = useState('admin');
+  const [showCatalogManager, setShowCatalogManager] = useState(false);
+  const [newProductTitle, setNewProductTitle] = useState('');
+  const [assignedCategoryId, setAssignedCategoryId] = useState(CATEGORIES[0]?.id || 'cat_watches');
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const roles = [
     {
@@ -352,13 +357,19 @@ export default function StaffAdminDashboard() {
             </h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div className="border border-stone-200 rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowCatalogManager((prev) => !prev)}
+                className={`border rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between text-left ${
+                  showCatalogManager ? 'border-looktop-orange bg-orange-50/40' : 'border-stone-200'
+                }`}
+              >
                 <div className="flex items-center space-x-2.5">
                   <Package className="w-4 h-4 text-looktop-orange" />
                   <span className="text-xs font-bold text-black">Manage Products</span>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-              </div>
+                <ChevronRight className={`w-3.5 h-3.5 text-stone-400 transition-transform ${showCatalogManager ? 'rotate-90 text-looktop-orange' : ''}`} />
+              </button>
 
               <div className="border border-stone-200 rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between">
                 <div className="flex items-center space-x-2.5">
@@ -401,6 +412,84 @@ export default function StaffAdminDashboard() {
               </div>
             </div>
           </div>
+
+          {/* Official 6-Category Catalog & Product Assignment Panel */}
+          {showCatalogManager && (
+            <div className="border border-stone-200 rounded-2xl p-4 bg-stone-50/70 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-black">
+                    Catalog &amp; Category Assignment ({CATEGORIES.length} Official Categories)
+                  </h3>
+                  <p className="text-[11px] text-stone-500">
+                    Assign products to LookTop&apos;s six standardized categories (Admin / Operations).
+                  </p>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-looktop-orange">
+                  Role: {selectedRole.toUpperCase()}
+                </span>
+              </div>
+
+              {(selectedRole === 'admin' || selectedRole === 'operations') ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input
+                    type="text"
+                    value={newProductTitle}
+                    onChange={(e) => setNewProductTitle(e.target.value)}
+                    placeholder="Product title (e.g. Obsidian 750ml Bottle)"
+                    aria-label="Product title"
+                    className="sm:col-span-1 px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs text-black focus:outline-none focus:border-looktop-orange"
+                  />
+                  <select
+                    value={assignedCategoryId}
+                    onChange={(e) => setAssignedCategoryId(e.target.value)}
+                    aria-label="Assign product category"
+                    className="px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs font-medium text-black focus:outline-none focus:border-looktop-orange"
+                  >
+                    {CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name} (HSN {cat.hsnCode} • GST {cat.defaultGSTRate}%)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = CATEGORIES.find((c) => c.id === assignedCategoryId);
+                      const label = newProductTitle.trim() || 'Draft SKU';
+                      setSavedNotice(`Assigned "${label}" to ${chosen?.name ?? 'Category'}.`);
+                      setNewProductTitle('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs font-bold transition-colors"
+                  >
+                    Assign Category
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                  Category assignment requires Admin or Operations role.
+                </p>
+              )}
+
+              {savedNotice && (
+                <p className="text-xs font-semibold text-emerald-700">{savedNotice}</p>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                {CATEGORIES.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="bg-white border border-stone-200 rounded-xl p-2.5 text-xs flex flex-col justify-between"
+                  >
+                    <span className="font-bold text-black">{cat.name}</span>
+                    <span className="text-[10px] text-stone-500">
+                      /{cat.handle} • HSN {cat.hsnCode}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
         </div>
       )}

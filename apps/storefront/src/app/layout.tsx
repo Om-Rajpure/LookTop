@@ -34,16 +34,16 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'LookTop | Everyday Luxury Essentials & Curated Lifestyle',
   description:
-    'Discover curated premium watches, sunglasses, leather belts, structured purses, heavyweight hoodies, and sports shoes. India-wide delivery with cash on delivery and easy 7-day returns.',
+    'Discover curated premium watches, sunglasses, bags & purses, heavyweight hoodies, leather belts, and insulated bottles. India-wide delivery with cash on delivery and easy 7-day returns.',
   keywords: [
     'LookTop',
     'luxury fashion India',
     'watches',
     'sunglasses',
-    'leather belts',
-    'handbags',
+    'bags & purses',
     'hoodies',
-    'sports shoes',
+    'leather belts',
+    'bottles',
   ],
   metadataBase: new URL('https://looktop.in'),
   alternates: {

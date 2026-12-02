@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
-import { CATEGORIES } from '@looktop/config';
-import { useCart } from '@/context/CartContext';
+import { CATEGORIES, resolveCategoryByHandle } from '@looktop/config';
+import { FEATURED_PRODUCTS } from '@/data/products';
 import {
   ChevronLeft,
   Heart,
@@ -16,8 +16,9 @@ import {
 
 export default function CategoryProductsPage() {
   const params = useParams();
-  const handle = (params?.handle as string) || 'watches';
-  const { addItem } = useCart();
+  const rawHandle = (params?.handle as string) || 'watches';
+  const activeCategory = resolveCategoryByHandle(rawHandle);
+
   const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -29,68 +30,98 @@ export default function CategoryProductsPage() {
     setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // 4 Watches matching Reference Mockup `products.jpeg`
-  const products = [
-    {
-      id: 'fossil-chrono',
-      title: "Fossil Chronograph Men's Watch",
-      price: 12999,
-      originalPrice: 16999,
-      discount: '23% OFF',
-      image: '/images/extracted/watch_fossil_white.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'titan-minimalist',
-      title: "Titan Minimalist Men's Watch",
-      price: 6499,
-      originalPrice: 7999,
-      discount: '18% OFF',
-      image: '/images/extracted/watch_titan_white.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'casio-edifice',
-      title: 'Casio Edifice Chronograph',
-      price: 9999,
-      originalPrice: 12499,
-      discount: '20% OFF',
-      image: '/images/extracted/watch_casio_white.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'dw-classic',
-      title: 'Daniel Wellington Classic',
-      price: 11499,
-      originalPrice: 13499,
-      discount: '15% OFF',
-      image: '/images/extracted/watch_dw_white.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-  ];
+  const products = useMemo(() => {
+    if (!activeCategory) return [];
+    const matched = FEATURED_PRODUCTS.filter(
+      (p) => p.categoryHandle === activeCategory.handle
+    );
+
+    const sorted = [...matched];
+    if (sortBy === 'Price: Low to High') {
+      sorted.sort((a, b) => a.price - b.price);
+    } else if (sortBy === 'Price: High to Low') {
+      sorted.sort((a, b) => b.price - a.price);
+    } else if (sortBy === 'Newest') {
+      sorted.reverse();
+    }
+    return sorted;
+  }, [activeCategory, sortBy]);
+
+  if (!activeCategory) {
+    return (
+      <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-12 space-y-6 text-center">
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Category Not Found</h1>
+        <p className="text-sm text-stone-400 max-w-md mx-auto">
+          The collection &ldquo;{rawHandle}&rdquo; is not available. Browse one of LookTop&apos;s six official collections below.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+          {CATEGORIES.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/collections/${cat.handle}`}
+              className="px-4 py-2 rounded-full bg-[#161618] border border-stone-800 hover:border-looktop-orange text-xs sm:text-sm font-semibold text-white hover:text-looktop-orange transition-colors"
+            >
+              {cat.name}
+            </Link>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4">
-      
-      {/* Subheader: `< Watches (124 Products)` */}
-      <div className="pt-2 sm:pt-4 flex items-center justify-between">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="pt-3 flex items-center gap-2 text-xs text-stone-400">
+        <Link href="/" className="hover:text-looktop-orange transition-colors">
+          Home
+        </Link>
+        <span>/</span>
+        <Link href="/collections" className="hover:text-looktop-orange transition-colors">
+          Collections
+        </Link>
+        <span>/</span>
+        <span className="text-white font-semibold">{activeCategory.name}</span>
+      </nav>
+
+      {/* Subheader */}
+      <div className="flex items-center justify-between">
         <Link
           href="/"
           className="flex items-center gap-1.5 text-white hover:text-looktop-orange transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight capitalize">
-            {handle.replace('-', ' ')}
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight">
+            {activeCategory.name}
           </h1>
           <span className="text-xs sm:text-sm text-stone-400 font-normal ml-1">
-            (124 Products)
+            ({products.length} {products.length === 1 ? 'Product' : 'Products'})
           </span>
         </Link>
       </div>
 
+      {/* Category Selector Pills (All 6 Official Categories) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {CATEGORIES.map((cat) => {
+          const isCurrent = cat.handle === activeCategory.handle;
+          return (
+            <Link
+              key={cat.id}
+              href={`/collections/${cat.handle}`}
+              className={`flex-shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap flex items-center ${
+                isCurrent
+                  ? 'bg-looktop-orange border-looktop-orange text-white'
+                  : 'bg-[#141416] border-stone-800 text-stone-300 hover:border-looktop-orange hover:text-white'
+              }`}
+            >
+              {cat.name}
+            </Link>
+          );
+        })}
+      </div>
+
       {/* Filter & Sort Bar */}
       <div className="grid grid-cols-2 gap-3">
-        {/* Filter Button */}
         <button
           type="button"
           onClick={() => setFilterOpen(!filterOpen)}
@@ -100,7 +131,6 @@ export default function CategoryProductsPage() {
           <span>Filter</span>
         </button>
 
-        {/* Sort Button */}
         <div className="relative">
           <button
             type="button"
@@ -136,61 +166,86 @@ export default function CategoryProductsPage() {
         </div>
       </div>
 
-      {/* 2-Column Product Cards Grid (Matching products.jpeg White Cards on Black Screen) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-1">
-        {products.map((item) => (
-          <div
-            key={item.id}
-            className="bg-white rounded-2xl p-3 sm:p-4 text-black flex flex-col justify-between shadow-lg hover:shadow-xl transition-all group relative"
-          >
-            {/* Wishlist Heart Top-Right */}
-            <button
-              type="button"
-              onClick={(e) => toggleWishlist(item.id, e)}
-              className="absolute top-2.5 right-2.5 z-10 p-1 text-black hover:text-looktop-orange transition-colors"
-              aria-label="Wishlist"
+      {/* Category Attributes Filter Drawer */}
+      {filterOpen && (
+        <div className="bg-[#141416] border border-stone-800 rounded-2xl p-4 space-y-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+            {activeCategory.name} Specifications (HSN {activeCategory.hsnCode} • GST {activeCategory.defaultGSTRate}%)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {activeCategory.attributes.map((attr) => (
+              <span
+                key={attr.key}
+                className="px-3 py-1 rounded-full bg-black border border-stone-800 text-xs text-stone-300"
+              >
+                {attr.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Product Cards Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
+        {products.map((item) => {
+          const discountPercent = item.originalPrice
+            ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+            : 0;
+
+          return (
+            <div
+              key={item.id}
+              className="bg-white rounded-2xl p-3 sm:p-4 text-black flex flex-col justify-between shadow-lg hover:shadow-xl transition-all group relative"
             >
-              <Heart
-                className={`w-5 h-5 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-black'}`}
-                strokeWidth={1.8}
-              />
-            </button>
+              <button
+                type="button"
+                onClick={(e) => toggleWishlist(item.id, e)}
+                className="icon-btn absolute top-4 right-4 z-10 p-1.5 rounded-full bg-white/90 text-black hover:text-looktop-orange shadow-sm transition-colors"
+                aria-label="Wishlist"
+              >
+                <Heart
+                  className={`w-5 h-5 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-black'}`}
+                  strokeWidth={1.8}
+                />
+              </button>
 
-            {/* Product Image */}
-            <Link href={item.href} className="block relative aspect-square w-full">
-              <Image
-                src={item.image}
-                alt={item.title}
-                fill
-                className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
-                sizes="(max-width: 640px) 50vw, 25vw"
-              />
-            </Link>
-
-            {/* Product Details */}
-            <div className="pt-2 space-y-1">
-              <Link href={item.href} className="block">
-                <h2 className="text-xs sm:text-sm font-bold text-black line-clamp-2 leading-snug group-hover:text-looktop-orange">
-                  {item.title}
-                </h2>
+              <Link href={`/products/${item.handle}`} className="block relative aspect-square w-full bg-stone-50 rounded-xl overflow-hidden">
+                <Image
+                  src={item.image}
+                  alt={item.title}
+                  fill
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  sizes="(max-width: 640px) 50vw, 25vw"
+                />
               </Link>
 
-              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                <span className="text-sm sm:text-base font-extrabold text-black">
-                  ₹{item.price.toLocaleString('en-IN')}
-                </span>
-                <span className="text-[11px] sm:text-xs text-stone-400 line-through">
-                  ₹{item.originalPrice.toLocaleString('en-IN')}
-                </span>
-                <span className="text-[10px] sm:text-xs font-bold text-[#FF4B26] ml-auto">
-                  {item.discount}
-                </span>
+              <div className="pt-2.5 space-y-1">
+                <Link href={`/products/${item.handle}`} className="block">
+                  <h2 className="text-xs sm:text-sm font-bold text-black line-clamp-2 leading-snug group-hover:text-looktop-orange">
+                    {item.title}
+                  </h2>
+                </Link>
+
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="text-sm sm:text-base font-extrabold text-black">
+                    ₹{item.price.toLocaleString('en-IN')}
+                  </span>
+                  {item.originalPrice > item.price && (
+                    <span className="text-[11px] sm:text-xs text-stone-400 line-through">
+                      ₹{item.originalPrice.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                  {discountPercent > 0 && (
+                    <span className="text-[10px] sm:text-xs font-bold text-[#FF4B26] ml-auto">
+                      {discountPercent}% OFF
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-
     </div>
   );
 }

@@ -41,7 +41,7 @@ export default function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search watches, sunglasses, leather belts, purses, hoodies, sports shoes..."
+                placeholder="Search watches, sunglasses, bags & purses, hoodies, belts, bottles..."
                 className="w-full bg-transparent text-lg sm:text-xl font-display font-medium text-looktop-black placeholder-looktop-slate/60 focus:outline-none"
               />
             </div>

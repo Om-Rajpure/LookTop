@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 import HeroCarousel from '@/components/home/HeroCarousel';
+import { STOREFRONT_CATEGORIES } from '@/data/categories';
 import {
   Heart,
   ArrowRight,
@@ -25,23 +26,6 @@ export default function HomePage() {
     e.stopPropagation();
     setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
   };
-
-  // 5 Quick Categories from Reference Mockup
-  const quickCategories = [
-    { name: 'Watches', href: '/collections/watches', image: '/images/extracted/quick-watches.png' },
-    { name: 'Sunglasses', href: '/collections/sunglasses', image: '/images/extracted/quick-sunglasses.png' },
-    { name: 'Belts', href: '/collections/belts', image: '/images/extracted/quick-belts.png' },
-    { name: 'Purses', href: '/collections/purses', image: '/images/extracted/quick-purses.png' },
-    { name: 'Hoodies & More', href: '/collections/hoodies', image: '/images/extracted/quick-hoodies.png' },
-  ];
-
-  // 4 Category Cards from Reference Mockup
-  const categoryCards = [
-    { name: 'Watches', href: '/collections/watches', image: '/images/extracted/cat-card-watches.png' },
-    { name: 'Sunglasses', href: '/collections/sunglasses', image: '/images/extracted/cat-card-sunglasses.png' },
-    { name: 'Belts', href: '/collections/belts', image: '/images/extracted/cat-card-belts.png' },
-    { name: 'Purses', href: '/collections/purses', image: '/images/extracted/cat-card-purses.png' },
-  ];
 
   // Best Sellers from Reference Mockup
   const bestSellers = [
@@ -122,27 +106,27 @@ export default function HomePage() {
       {/* 1. LUXURY HERO CAROUSEL */}
       <HeroCarousel />
 
-      {/* 2. QUICK CATEGORY ICONS ROW (5 Squircles) */}
-      <section>
-        <div className="grid grid-cols-5 gap-2 sm:gap-4">
-          {quickCategories.map((cat) => (
+      {/* 2. SIX OFFICIAL CATEGORY SHORTCUTS (6 on desktop row, clean horizontal strip on mobile) */}
+      <section aria-label="Category shortcuts">
+        <div className="flex md:grid md:grid-cols-6 gap-3 sm:gap-4 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {STOREFRONT_CATEGORIES.map((cat) => (
             <Link
-              key={cat.name}
+              key={cat.id}
               href={cat.href}
-              className="flex flex-col items-center group cursor-pointer"
+              className="flex-shrink-0 w-[68px] sm:w-[78px] md:w-auto snap-start flex flex-col items-center group cursor-pointer"
             >
-              <div className="w-14 h-14 sm:w-20 sm:h-20 bg-[#161618] border border-[#2c2c2e] group-hover:border-looktop-orange rounded-2xl flex items-center justify-center p-2 relative overflow-hidden transition-all shadow-md">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 bg-[#161618] border border-[#2c2c2e] group-hover:border-looktop-orange rounded-2xl flex items-center justify-center p-2 relative overflow-hidden transition-all shadow-md">
                 <div className="relative w-full h-full">
                   <Image
-                    src={cat.image}
+                    src={cat.shortcutImage}
                     alt={cat.name}
                     fill
-                    className="object-contain"
+                    className="object-contain transition-transform duration-300 group-hover:scale-105"
                     sizes="80px"
                   />
                 </div>
               </div>
-              <span className="text-[11px] sm:text-xs text-stone-300 font-medium mt-1.5 text-center leading-tight group-hover:text-looktop-orange">
+              <span className="text-[11px] sm:text-xs text-stone-300 font-medium mt-1.5 text-center leading-tight group-hover:text-looktop-orange transition-colors">
                 {cat.name}
               </span>
             </Link>
@@ -150,34 +134,51 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. SHOP BY CATEGORY (2x2 Warm Beige Cards) */}
+      {/* 3. SHOP BY CATEGORY (All 6 Official Categories) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
             Shop by Category
           </h2>
           <Link
-            href="/collections/watches"
+            href="/collections"
             className="text-xs sm:text-sm text-stone-400 hover:text-white flex items-center gap-1"
           >
             View All →
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-6">
-          {categoryCards.map((cat) => (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
+          {STOREFRONT_CATEGORIES.map((cat) => (
             <Link
-              key={cat.name}
+              key={cat.id}
               href={cat.href}
-              className="relative rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] border border-stone-800 shadow-md hover:scale-[1.01] transition-transform group"
+              className="relative rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] bg-[#0c0c0f] border border-stone-800 hover:border-looktop-orange/70 shadow-md hover:scale-[1.01] transition-all group"
             >
               <Image
-                src={cat.image}
+                src={cat.showcaseImage}
                 alt={cat.name}
                 fill
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                sizes="(max-width: 640px) 50vw, 33vw"
+                className="object-cover object-right group-hover:scale-105 transition-transform duration-300"
+                sizes="(max-width: 768px) 50vw, 33vw"
               />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-r from-[#08080a] from-20% via-[#08080a]/70 via-55% to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"
+              />
+              <div className="absolute inset-0 p-3 sm:p-4 flex flex-col justify-end">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-looktop-orange hidden sm:block">
+                  {cat.tagline}
+                </span>
+                <span className="text-xs sm:text-base font-bold text-white group-hover:text-looktop-orange transition-colors flex items-center gap-1">
+                  <span>{cat.name}</span>
+                  <span aria-hidden="true">→</span>
+                </span>
+              </div>
             </Link>
           ))}
         </div>

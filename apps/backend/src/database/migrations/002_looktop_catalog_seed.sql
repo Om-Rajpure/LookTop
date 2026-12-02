@@ -35,21 +35,7 @@ INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_
 ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
 SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
 
--- 3. Belts Attributes
-INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_key, attribute_value) VALUES
-('prod_belt_01', 'cat_belts', 'leather_grade', 'Full-Grain Vegetable Tanned'),
-('prod_belt_01', 'cat_belts', 'buckle_type', '360° Reversible Twist'),
-('prod_belt_01', 'cat_belts', 'width', '35mm'),
-('prod_belt_02', 'cat_belts', 'leather_grade', 'Italian Veg-Tan Cowhide'),
-('prod_belt_02', 'cat_belts', 'buckle_type', 'Solid Brass Single Prong'),
-('prod_belt_02', 'cat_belts', 'width', '32mm'),
-('prod_belt_03', 'cat_belts', 'leather_grade', 'Top-Grain Leather'),
-('prod_belt_03', 'cat_belts', 'buckle_type', 'Matte Gunmetal Box'),
-('prod_belt_03', 'cat_belts', 'width', '38mm')
-ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
-SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
-
--- 4. Purses & Bags Attributes
+-- 3. Bags & Purses Attributes
 INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_key, attribute_value) VALUES
 ('prod_purse_01', 'cat_purses', 'bag_type', 'Crossbody Purse'),
 ('prod_purse_01', 'cat_purses', 'material_finish', 'Saffiano Leather'),
@@ -63,7 +49,7 @@ INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_
 ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
 SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
 
--- 5. Hoodies Attributes
+-- 4. Hoodies Attributes
 INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_key, attribute_value) VALUES
 ('prod_hoodie_01', 'cat_hoodies', 'fabric_weight', '420 GSM Heavyweight'),
 ('prod_hoodie_01', 'cat_hoodies', 'fit', 'Relaxed Oversized'),
@@ -77,16 +63,30 @@ INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_
 ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
 SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
 
--- 6. Sports Shoes Attributes
+-- 5. Belts Attributes
 INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_key, attribute_value) VALUES
-('prod_shoes_01', 'cat_sports_shoes', 'shoe_type', 'Road Running'),
-('prod_shoes_01', 'cat_sports_shoes', 'cushioning', 'Responsive High-Rebound'),
-('prod_shoes_01', 'cat_sports_shoes', 'upper_material', 'Engineered Mesh'),
-('prod_shoes_02', 'cat_sports_shoes', 'shoe_type', 'Carbon Plate Racer'),
-('prod_shoes_02', 'cat_sports_shoes', 'cushioning', 'Max Energy Return'),
-('prod_shoes_02', 'cat_sports_shoes', 'upper_material', 'Translucent Monomesh'),
-('prod_shoes_03', 'cat_sports_shoes', 'shoe_type', 'Trail Running'),
-('prod_shoes_03', 'cat_sports_shoes', 'cushioning', 'Max Trail Protection'),
-('prod_shoes_03', 'cat_sports_shoes', 'upper_material', 'Ripstop Cordura')
+('prod_belt_01', 'cat_belts', 'leather_grade', 'Full-Grain Vegetable Tanned'),
+('prod_belt_01', 'cat_belts', 'buckle_type', '360° Reversible Twist'),
+('prod_belt_01', 'cat_belts', 'width', '35mm'),
+('prod_belt_02', 'cat_belts', 'leather_grade', 'Italian Veg-Tan Cowhide'),
+('prod_belt_02', 'cat_belts', 'buckle_type', 'Solid Brass Single Prong'),
+('prod_belt_02', 'cat_belts', 'width', '32mm'),
+('prod_belt_03', 'cat_belts', 'leather_grade', 'Top-Grain Leather'),
+('prod_belt_03', 'cat_belts', 'buckle_type', 'Matte Gunmetal Box'),
+('prod_belt_03', 'cat_belts', 'width', '38mm')
+ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
+SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
+
+-- 6. Bottles Attributes
+INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_key, attribute_value) VALUES
+('prod_bottle_01', 'cat_bottles', 'capacity', '750 ml'),
+('prod_bottle_01', 'cat_bottles', 'insulation', 'Double-Wall Vacuum (24h Cold / 12h Hot)'),
+('prod_bottle_01', 'cat_bottles', 'material_grade', '304 Food-Grade Stainless Steel'),
+('prod_bottle_02', 'cat_bottles', 'capacity', '500 ml'),
+('prod_bottle_02', 'cat_bottles', 'insulation', 'Double-Wall Vacuum (24h Cold / 12h Hot)'),
+('prod_bottle_02', 'cat_bottles', 'material_grade', '316 Surgical Stainless Steel'),
+('prod_bottle_03', 'cat_bottles', 'capacity', '1000 ml'),
+('prod_bottle_03', 'cat_bottles', 'insulation', 'Double-Wall Vacuum (24h Cold / 12h Hot)'),
+('prod_bottle_03', 'cat_bottles', 'material_grade', '304 Food-Grade Stainless Steel')
 ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
 SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { HERO_SLIDES, type HeroSlide } from '@/data/heroSlides';
 
-const AUTO_PLAY_INTERVAL_MS = 5500;
+const AUTO_PLAY_INTERVAL_MS = 3000;
 
 interface HeroCarouselProps {
   slides?: HeroSlide[];

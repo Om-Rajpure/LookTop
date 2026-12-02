@@ -13,15 +13,19 @@ test('Storefront Design Tokens match approved LookTop Editorial Palette', () => 
   assert.ok(typography.fonts.body.includes('Inter'));
 });
 
-test('Customer Storefront supports all six launch categories with Indian GST HSN codes', () => {
+test('Customer Storefront supports all six official categories with Indian GST HSN codes', () => {
   assert.equal(CATEGORIES.length, 6);
+  assert.deepEqual(
+    CATEGORIES.map((c) => c.name),
+    ['Watches', 'Sunglasses', 'Bags & Purses', 'Hoodies', 'Belts', 'Bottles']
+  );
   const hsnMap = Object.fromEntries(CATEGORIES.map((c) => [c.handle, c.hsnCode]));
   assert.equal(hsnMap['watches'], '9102');
   assert.equal(hsnMap['sunglasses'], '9004');
-  assert.equal(hsnMap['belts'], '4203');
-  assert.equal(hsnMap['purses'], '4202');
+  assert.equal(hsnMap['bags-purses'], '4202');
   assert.equal(hsnMap['hoodies'], '6110');
-  assert.equal(hsnMap['sports-shoes'], '6404');
+  assert.equal(hsnMap['belts'], '4203');
+  assert.equal(hsnMap['bottles'], '7323');
 });
 
 test('Free shipping threshold & COD fee calculations adhere to approved policy', () => {

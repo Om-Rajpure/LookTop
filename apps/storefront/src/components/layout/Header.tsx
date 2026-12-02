@@ -67,12 +67,12 @@ export default function Header() {
           </div>
 
           {/* Desktop Categories Navigation */}
-          <nav className="hidden lg:flex items-center space-x-8">
+          <nav className="hidden lg:flex items-center space-x-5 xl:space-x-8" aria-label="Primary categories">
             {CATEGORIES.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/collections/${cat.handle}`}
-                className="text-sm font-semibold text-stone-200 hover:text-looktop-orange transition-colors tracking-wide py-2 relative group"
+                className="text-sm font-semibold text-stone-200 hover:text-looktop-orange transition-colors tracking-wide py-2 relative group whitespace-nowrap"
               >
                 {cat.name}
                 <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-looktop-orange transition-all duration-300 group-hover:w-full" />
@@ -133,7 +133,7 @@ export default function Header() {
 
         {/* Mobile Navigation Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#1f1f23] bg-[#111114] px-4 pt-3 pb-6 space-y-3 shadow-2xl text-white">
+          <div className="lg:hidden border-t border-[#1f1f23] bg-[#111114] px-4 pt-3 pb-6 space-y-3 shadow-2xl text-white max-h-[75vh] overflow-y-auto">
             <p className="text-[10px] uppercase font-bold tracking-widest text-stone-400">
               Categories
             </p>
@@ -143,24 +143,24 @@ export default function Header() {
                   key={cat.id}
                   href={`/collections/${cat.handle}`}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 rounded-lg bg-stone-900 hover:bg-white/10 hover:text-looktop-orange text-xs font-semibold text-stone-200 transition-colors"
+                  className="px-3 py-2.5 rounded-lg bg-stone-900 hover:bg-white/10 hover:text-looktop-orange text-xs font-semibold text-stone-200 transition-colors flex items-center"
                 >
                   {cat.name}
                 </Link>
               ))}
             </div>
-            <div className="pt-3 border-t border-stone-200 flex items-center justify-between text-xs font-semibold">
+            <div className="pt-3 border-t border-[#1f1f23] flex items-center justify-between text-xs font-semibold">
               <Link
                 href="/track"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-gray-600 hover:text-looktop-orange"
+                className="text-stone-300 hover:text-looktop-orange"
               >
                 Track Your Order
               </Link>
               <Link
                 href="/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-gray-600 hover:text-looktop-orange"
+                className="text-stone-300 hover:text-looktop-orange"
               >
                 Staff Portal
               </Link>
