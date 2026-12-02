@@ -3,9 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "description": "LookTop Medusa v2 Modular Monolith Commerce Core",
-  "type": "module",
   "scripts": {
-    "build": "medusa build",
+    "build": "tsc && medusa build",
     "dev": "medusa develop",
     "start": "medusa start",
     "db:migrate": "medusa db:migrate",

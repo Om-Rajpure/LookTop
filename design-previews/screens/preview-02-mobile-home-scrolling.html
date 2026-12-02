@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>LookTop — Mobile Home Scrolling Sections</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 30px 0 50px;
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+}
+
+/* ── Phone Outer Mockup Shell ── */
+.phone-outer {
+  width: 396px;
+  background: #000;
+  border-radius: 54px;
+  padding: 3px;
+  position: relative;
+  box-shadow:
+    0 0 0 1px #443322,
+    0 0 1px 2px #d48b3b,
+    0 0 18px rgba(255,114,2,0.35),
+    0 35px 80px rgba(0,0,0,0.95);
+}
+
+.mobile-frame {
+  width: 390px;
+  background: #0A0A0A;
+  border-radius: 50px;
+  border: 4px solid #1c1c1f;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Status Bar ── */
+.status-bar {
+  height: 48px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 24px;
+  background: #0A0A0A;
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+}
+.status-time {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.2px;
+}
+.dynamic-island {
+  width: 96px;
+  height: 26px;
+  background: #000;
+  border-radius: 20px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 11px;
+}
+.status-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+}
+
+/* ── Header ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px 12px;
+  background: #0A0A0A;
+  border-bottom: 1px solid #18181b;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hamburger {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.hamburger span {
+  display: block;
+  width: 22px;
+  height: 2.2px;
+  background: #fff;
+  border-radius: 2px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.brand img.wolf { height: 28px; width: auto; object-fit: contain; }
+.brand img.wordmark { height: 16px; width: auto; object-fit: contain; }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.header-btn {
+  position: relative;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.badge-count {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  background: #FF7202;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  border-radius: 99px;
+  height: 16px;
+  min-width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1.5px solid #0A0A0A;
+}
+
+/* ── Main Scroll View ── */
+.frame-scroll {
+  overflow-y: visible;
+  padding-bottom: 90px;
+}
+
+/* ── Section Header with Orange Bar ── */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 18px 12px;
+}
+.section-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.orange-bar {
+  width: 4px;
+  height: 19px;
+  background: #FF7202;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.section-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.2px;
+}
+.view-all-link {
+  font-family: 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a1a1aa;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ── Product Horizontal Scroll Row ── */
+.product-scroll-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 18px 8px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.product-scroll-track::-webkit-scrollbar { display: none; }
+
+.product-card {
+  flex: 0 0 156px;
+  width: 156px;
+  background: #141414;
+  border-radius: 18px;
+  border: 1px solid #222225;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+}
+
+.product-img-box {
+  width: 100%;
+  height: 156px;
+  background: #19191c;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.product-img-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Wishlist Heart */
+.wishlist-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  z-index: 5;
+}
+
+/* Rating Pill */
+.rating-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(10,10,10,0.85);
+  backdrop-filter: blur(6px);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.rating-pill span.star { color: #FF7202; }
+
+/* New Arrival Badge */
+.new-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #FF7202;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  z-index: 5;
+}
+
+.product-info {
+  padding: 10px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.product-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.35;
+  height: 32px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.product-price-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.price-current {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+}
+.price-mrp {
+  font-size: 10.5px;
+  color: #71717a;
+  text-decoration: line-through;
+}
+.discount-badge {
+  font-size: 9px;
+  font-weight: 800;
+  color: #FF7202;
+  background: rgba(255,114,2,0.15);
+  border: 1px solid rgba(255,114,2,0.3);
+  padding: 2px 5px;
+  border-radius: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* Dots Indicator Row */
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 16px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #3f3f46;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.dot.active {
+  width: 18px;
+  background: #FF7202;
+}
+
+/* ── Promotional Banner ── */
+.promo-card {
+  margin: 6px 16px 20px;
+  background: #141414;
+  border: 1px solid #27272a;
+  border-radius: 22px;
+  overflow: hidden;
+  position: relative;
+  height: 145px;
+  box-shadow:
+    0 0 0 1px rgba(255,114,2,0.25),
+    0 8px 24px rgba(255,114,2,0.12);
+}
+.promo-card img.promo-bg {
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 155px;
+  width: 180px;
+  object-fit: contain;
+}
+.promo-content {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 65%;
+  height: 100%;
+  padding: 18px 18px;
+  background: linear-gradient(90deg, #141414 62%, rgba(20,20,20,0.4) 95%, transparent 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  z-index: 5;
+}
+.promo-pill {
+  font-size: 9px;
+  font-weight: 700;
+  color: #FF7202;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border: 1px solid rgba(255,114,2,0.4);
+  background: rgba(255,114,2,0.08);
+  border-radius: 99px;
+  padding: 2.5px 8px;
+  align-self: flex-start;
+  margin-bottom: 5px;
+}
+.promo-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: #FF7202;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.promo-sub {
+  font-size: 10.5px;
+  color: #a1a1aa;
+  margin: 4px 0 8px;
+  line-height: 1.3;
+}
+.promo-btn {
+  background: #FF7202;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  padding: 6px 14px;
+  border-radius: 99px;
+  text-decoration: none;
+  align-self: flex-start;
+  box-shadow: 0 4px 12px rgba(255,114,2,0.35);
+}
+
+/* ── Trending Collections ── */
+.trending-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 18px 8px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.trending-track::-webkit-scrollbar { display: none; }
+
+.trending-card {
+  flex: 0 0 170px;
+  width: 170px;
+  height: 98px;
+  background: #141414;
+  border: 1px solid #27272a;
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px;
+  scroll-snap-align: start;
+}
+.trending-card img.trend-img {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 85px;
+  width: 85px;
+  object-fit: cover;
+  opacity: 0.85;
+}
+.trending-text-wrap {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+.trending-name {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  max-width: 85px;
+  line-height: 1.25;
+}
+.trending-circle-arrow {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 1.5px solid #FF7202;
+  color: #FF7202;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── Why Shop with LookTop Trust Box ── */
+.trust-box {
+  margin: 10px 16px 20px;
+  background: #141414;
+  border: 1px solid #242427;
+  border-radius: 20px;
+  padding: 16px 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+.trust-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.trust-icon-box {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FF7202;
+}
+.trust-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #e4e4e7;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* ── Sticky Bottom Nav ── */
+.bottom-nav {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 72px;
+  background: rgba(10,10,10,0.97);
+  border-top: 1px solid #1f1f23;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding-bottom: 8px;
+  z-index: 50;
+  backdrop-filter: blur(14px);
+}
+.nav-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: #71717a;
+  text-decoration: none;
+  font-size: 10px;
+  font-weight: 500;
+  position: relative;
+  min-width: 50px;
+}
+.nav-tab.active {
+  color: #FF7202;
+  font-weight: 700;
+}
+.nav-indicator {
+  width: 18px;
+  height: 2.5px;
+  background: #FF7202;
+  border-radius: 99px;
+  margin-top: 2px;
+}
+.nav-badge-pill {
+  position: absolute;
+  top: -4px;
+  right: 6px;
+  background: #FF7202;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  border-radius: 99px;
+  height: 14px;
+  min-width: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  border: 1.5px solid #0A0A0A;
+}
+</style>
+</head>
+<body>
+
+<div class="phone-outer">
+  <div class="mobile-frame">
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span class="status-time">9:41</span>
+      <div class="dynamic-island"></div>
+      <div class="status-icons">
+        <svg width="17" height="12" viewBox="0 0 17 12" fill="white">
+          <rect x="0" y="8" width="3" height="4" rx="0.5"/>
+          <rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/>
+          <rect x="9" y="3" width="3" height="9" rx="0.5"/>
+          <rect x="13.5" y="0" width="3" height="12" rx="0.5"/>
+        </svg>
+        <svg width="16" height="12" viewBox="0 0 24 18" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round">
+          <path d="M1 7c3-3.5 6.5-5.5 11-5.5s8 2 11 5.5"/>
+          <path d="M4.5 10.5C6.8 8.2 9.2 7 12 7s5.2 1.2 7.5 3.5"/>
+          <path d="M8.5 14C9.8 12.6 10.8 12 12 12s2.2.6 3.5 2"/>
+          <circle cx="12" cy="17" r="1.5" fill="white" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 26 13" fill="none">
+          <rect x="0.5" y="0.5" width="22" height="12" rx="3" stroke="white" stroke-width="1.2"/>
+          <rect x="2" y="2" width="18" height="9" rx="2" fill="white"/>
+          <path d="M23.5 4.5v4a2 2 0 0 0 0-4z" fill="white"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <div class="hamburger">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <a href="#" class="brand">
+          <img class="wolf" src="../assets/looktop-wolf-transparent.png" alt="Wolf">
+          <img class="wordmark" src="../assets/looktop-text-transparent.png" alt="LOOKTOP">
+        </a>
+      </div>
+      <div class="header-actions">
+        <div class="header-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </div>
+        <div class="header-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          <span class="badge-count">3</span>
+        </div>
+        <div class="header-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <path d="M16 10a4 4 0 0 1-8 0"/>
+          </svg>
+          <span class="badge-count">2</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scroll Content -->
+    <div class="frame-scroll">
+
+      <!-- ── 1. BEST SELLERS ── -->
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <div class="orange-bar"></div>
+          <h2 class="section-title">Best Sellers</h2>
+        </div>
+        <a href="#" class="view-all-link">View All →</a>
+      </div>
+
+      <div class="product-scroll-track" id="bestsellersTrack">
+        <!-- 1. Fossil -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_fossil_card.jpg" alt="Fossil Chronograph">
+            <button class="wishlist-btn">♡</button>
+            <div class="rating-pill"><span class="star">★</span> 4.8 (1.2K)</div>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Fossil Chronograph Men's Watch</div>
+            <div class="product-price-row">
+              <span class="price-current">₹12,999</span>
+              <span class="price-mrp">₹16,999</span>
+            </div>
+            <div class="discount-badge">23% OFF</div>
+          </div>
+        </div>
+
+        <!-- 2. Casio Edifice -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_casio_edifice_card.jpg" alt="Casio Edifice">
+            <button class="wishlist-btn">♡</button>
+            <div class="rating-pill"><span class="star">★</span> 4.6 (842)</div>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Casio Edifice Chronograph</div>
+            <div class="product-price-row">
+              <span class="price-current">₹9,999</span>
+              <span class="price-mrp">₹12,499</span>
+            </div>
+            <div class="discount-badge">20% OFF</div>
+          </div>
+        </div>
+
+        <!-- 3. Daniel Wellington -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_dw_card.jpg" alt="Daniel Wellington">
+            <button class="wishlist-btn">♡</button>
+            <div class="rating-pill"><span class="star">★</span> 4.7 (519)</div>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Daniel Wellington Classic</div>
+            <div class="product-price-row">
+              <span class="price-current">₹11,499</span>
+              <span class="price-mrp">₹13,499</span>
+            </div>
+            <div class="discount-badge">15% OFF</div>
+          </div>
+        </div>
+
+        <!-- 4. Titan Minimalist -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_titan_card_v2.jpg" alt="Titan Minimalist">
+            <button class="wishlist-btn">♡</button>
+            <div class="rating-pill"><span class="star">★</span> 4.5 (612)</div>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Titan Minimalist Men's Watch</div>
+            <div class="product-price-row">
+              <span class="price-current">₹6,499</span>
+              <span class="price-mrp">₹7,999</span>
+            </div>
+            <div class="discount-badge">18% OFF</div>
+          </div>
+        </div>
+
+        <!-- 5. Wayfarer Pro -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_sunglasses_card.jpg" alt="Wayfarer Pro">
+            <button class="wishlist-btn">♡</button>
+            <div class="rating-pill"><span class="star">★</span> 4.8 (930)</div>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Ray-Ban Wayfarer Classic</div>
+            <div class="product-price-row">
+              <span class="price-current">₹5,499</span>
+              <span class="price-mrp">₹6,999</span>
+            </div>
+            <div class="discount-badge">21% OFF</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Best Sellers Interactive Dots -->
+      <div class="carousel-dots" id="bestsellersDots">
+        <button class="dot active" data-index="0" aria-label="Page 1"></button>
+        <button class="dot" data-index="1" aria-label="Page 2"></button>
+        <button class="dot" data-index="2" aria-label="Page 3"></button>
+      </div>
+
+      <!-- ── 2. PROMOTIONAL BANNER ── -->
+      <div class="promo-card">
+        <img class="promo-bg" src="../assets/banners/hero_luxury_watch.jpg" alt="Promo Watch">
+        <div class="promo-content">
+          <span class="promo-pill">Exclusive Offers</span>
+          <div class="promo-title">UP TO 40% OFF</div>
+          <p class="promo-sub">On Premium Watches & Accessories</p>
+          <a href="#" class="promo-btn">Shop Now →</a>
+        </div>
+      </div>
+
+      <!-- ── 3. NEW ARRIVALS ── -->
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <div class="orange-bar"></div>
+          <h2 class="section-title">New Arrivals</h2>
+        </div>
+        <a href="#" class="view-all-link">View All →</a>
+      </div>
+
+      <div class="product-scroll-track" id="newarrivalsTrack">
+        <!-- 1. Titan Chronograph -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_titan_card.jpg" alt="Titan Chronograph">
+            <span class="new-tag">New</span>
+            <button class="wishlist-btn">♡</button>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Titan Chronograph Men's Watch</div>
+            <div class="product-price-row"><span class="price-current">₹8,999</span></div>
+          </div>
+        </div>
+
+        <!-- 2. Wayfarer Sunglasses -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_sunglasses_card.jpg" alt="Sunglasses">
+            <span class="new-tag">New</span>
+            <button class="wishlist-btn">♡</button>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Wayfarer Sunglasses</div>
+            <div class="product-price-row"><span class="price-current">₹3,499</span></div>
+          </div>
+        </div>
+
+        <!-- 3. Premium Leather Belt -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_belt_card.jpg" alt="Leather Belt">
+            <span class="new-tag">New</span>
+            <button class="wishlist-btn">♡</button>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Premium Leather Belt</div>
+            <div class="product-price-row"><span class="price-current">₹1,999</span></div>
+          </div>
+        </div>
+
+        <!-- 4. Classic Hoodie -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_hoodie_card.jpg" alt="Classic Hoodie">
+            <span class="new-tag">New</span>
+            <button class="wishlist-btn">♡</button>
+          </div>
+          <div class="product-info">
+            <div class="product-title">Classic Hoodie (Unisex)</div>
+            <div class="product-price-row"><span class="price-current">₹1,999</span></div>
+          </div>
+        </div>
+
+        <!-- 5. Running Shoes -->
+        <div class="product-card">
+          <div class="product-img-box">
+            <img src="../assets/products/plp_sports_shoes_card.jpg" alt="Sports Shoes">
+            <span class="new-tag">New</span>
+            <button class="wishlist-btn">♡</button>
+          </div>
+          <div class="product-info">
+            <div class="product-title">LookTop Pro Sports Shoes</div>
+            <div class="product-price-row"><span class="price-current">₹2,499</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- New Arrivals Interactive Dots -->
+      <div class="carousel-dots" id="newarrivalsDots">
+        <button class="dot active" data-index="0" aria-label="Page 1"></button>
+        <button class="dot" data-index="1" aria-label="Page 2"></button>
+        <button class="dot" data-index="2" aria-label="Page 3"></button>
+      </div>
+
+      <!-- ── 4. TRENDING COLLECTIONS ── -->
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <div class="orange-bar"></div>
+          <h2 class="section-title">Trending Collections</h2>
+        </div>
+        <a href="#" class="view-all-link">View All →</a>
+      </div>
+
+      <div class="trending-track" id="trendingTrack">
+        <!-- 1. Everyday Essentials -->
+        <div class="trending-card">
+          <div class="trending-text-wrap">
+            <div class="trending-name">Everyday Essentials</div>
+            <div class="trending-circle-arrow">→</div>
+          </div>
+          <img class="trend-img" src="../assets/products/plp_fossil_card.jpg" alt="Everyday Essentials">
+        </div>
+
+        <!-- 2. Premium Picks -->
+        <div class="trending-card">
+          <div class="trending-text-wrap">
+            <div class="trending-name">Premium Picks</div>
+            <div class="trending-circle-arrow">→</div>
+          </div>
+          <img class="trend-img" src="../assets/products/plp_sunglasses_card.jpg" alt="Premium Picks">
+        </div>
+
+        <!-- 3. Gift Collection -->
+        <div class="trending-card">
+          <div class="trending-text-wrap">
+            <div class="trending-name">Gift Collection</div>
+            <div class="trending-circle-arrow">→</div>
+          </div>
+          <img class="trend-img" src="../assets/banners/trending_gift_banner.jpg" alt="Gift Collection">
+        </div>
+
+        <!-- 4. Streetwear Drop -->
+        <div class="trending-card">
+          <div class="trending-text-wrap">
+            <div class="trending-name">Streetwear Drop</div>
+            <div class="trending-circle-arrow">→</div>
+          </div>
+          <img class="trend-img" src="../assets/products/plp_hoodie_card.jpg" alt="Streetwear Drop">
+        </div>
+      </div>
+
+      <!-- Trending Dots -->
+      <div class="carousel-dots" id="trendingDots">
+        <button class="dot active" data-index="0" aria-label="Page 1"></button>
+        <button class="dot" data-index="1" aria-label="Page 2"></button>
+      </div>
+
+      <!-- ── 5. WHY SHOP WITH LOOKTOP? ── -->
+      <div class="section-header" style="margin-top: 4px;">
+        <div class="section-title-wrap">
+          <div class="orange-bar"></div>
+          <h2 class="section-title">Why Shop with LOOKTOP?</h2>
+        </div>
+      </div>
+
+      <div class="trust-box">
+        <!-- Authentic Products -->
+        <div class="trust-col">
+          <div class="trust-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF7202" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <polyline points="9 12 11 14 15 10"/>
+            </svg>
+          </div>
+          <span class="trust-title">Authentic Products</span>
+        </div>
+
+        <!-- Secure Payments -->
+        <div class="trust-col">
+          <div class="trust-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF7202" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+              <line x1="1" y1="10" x2="23" y2="10"/>
+              <line x1="7" y1="15" x2="11" y2="15"/>
+            </svg>
+          </div>
+          <span class="trust-title">Secure Payments</span>
+        </div>
+
+        <!-- Easy Returns -->
+        <div class="trust-col">
+          <div class="trust-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF7202" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"/>
+              <path d="M3.51 15a9 9 0 1 0 .49-3.57"/>
+            </svg>
+          </div>
+          <span class="trust-title">Easy Returns</span>
+        </div>
+
+        <!-- Reliable Delivery -->
+        <div class="trust-col">
+          <div class="trust-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF7202" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1" y="3" width="15" height="13" rx="1"/>
+              <path d="M16 8h4l3 3v5h-7V8z"/>
+              <circle cx="5.5" cy="18.5" r="2.5"/>
+              <circle cx="18.5" cy="18.5" r="2.5"/>
+            </svg>
+          </div>
+          <span class="trust-title">Reliable Delivery</span>
+        </div>
+      </div>
+
+    </div><!-- /frame-scroll -->
+
+    <!-- Fixed Bottom Nav -->
+    <div class="bottom-nav">
+      <a href="#" class="nav-tab active">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#FF7202"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span>Home</span>
+        <div class="nav-indicator"></div>
+      </a>
+      <a href="#" class="nav-tab">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+        <span>Shop</span>
+      </a>
+      <a href="#" class="nav-tab">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+        <span>Wishlist</span>
+      </a>
+      <a href="#" class="nav-tab" style="position:relative;">
+        <div class="nav-badge-pill">2</div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <path d="M16 10a4 4 0 0 1-8 0"/>
+        </svg>
+        <span>Cart</span>
+      </a>
+      <a href="#" class="nav-tab">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Account</span>
+      </a>
+    </div>
+
+  </div><!-- /mobile-frame -->
+</div><!-- /phone-outer -->
+
+<script>
+// Helper function to link horizontal scroll tracks with dot indicators
+function bindCarousel(trackId, dotsContainerId) {
+  const track = document.getElementById(trackId);
+  const container = document.getElementById(dotsContainerId);
+  if (!track || !container) return;
+  const dots = container.querySelectorAll('.dot');
+  if (dots.length === 0) return;
+
+  dots.forEach((dot, idx) => {
+    dot.addEventListener('click', () => {
+      const scrollStep = track.clientWidth * 0.8;
+      track.scrollTo({ left: idx * scrollStep, behavior: 'smooth' });
+    });
+  });
+
+  track.addEventListener('scroll', () => {
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    if (maxScroll <= 0) return;
+    const progress = track.scrollLeft / maxScroll;
+    const activeIdx = Math.min(dots.length - 1, Math.max(0, Math.round(progress * (dots.length - 1))));
+    dots.forEach((d, i) => d.classList.toggle('active', i === activeIdx));
+  }, { passive: true });
+}
+
+bindCarousel('bestsellersTrack', 'bestsellersDots');
+bindCarousel('newarrivalsTrack', 'newarrivalsDots');
+bindCarousel('trendingTrack', 'trendingDots');
+</script>
+
+</body>
+</html>

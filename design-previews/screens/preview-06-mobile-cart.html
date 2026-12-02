@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>LookTop — Mobile Cart</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #000; display: flex; justify-content: center; padding: 20px 0 40px; font-family: 'Inter', sans-serif; min-height: 100vh; }
+.mobile-frame { width: 390px; background: #0A0A0A; border-radius: 44px; border: 4px solid #2b2b2e; overflow: hidden; position: relative; box-shadow: 0 25px 60px rgba(0,0,0,0.9); }
+
+/* Status Bar */
+.status-bar { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; color: #fff; font-size: 13px; font-weight: 600; }
+.dynamic-island { width: 90px; height: 28px; background: #000; border-radius: 20px; }
+.status-icons { display: flex; align-items: center; gap: 6px; }
+
+/* Header */
+.header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 10px; background: #0A0A0A; border-bottom: 1px solid #1a1a1a; }
+.header-left { display: flex; align-items: center; }
+.hamburger { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.hamburger span { display: block; width: 20px; height: 2px; background: #fff; border-radius: 2px; }
+.brand-center { display: flex; align-items: center; gap: 7px; position: absolute; left: 50%; transform: translateX(-50%); }
+.brand-center img.wolf { height: 26px; }
+.brand-center img.wordmark { height: 17px; }
+.header-right { display: flex; align-items: center; gap: 14px; }
+.icon-btn { position: relative; cursor: pointer; color: #fff; }
+.icon-btn svg { display: block; }
+.badge { position: absolute; top: -6px; right: -7px; background: #FF7202; color: #fff; font-size: 9px; font-weight: 800; min-width: 16px; height: 16px; border-radius: 99px; display: flex; align-items: center; justify-content: center; padding: 0 3px; }
+
+/* Cart Top */
+.cart-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 10px; }
+.cart-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 19px; font-weight: 800; color: #fff; }
+.btn-wishlist-all { font-size: 11px; font-weight: 600; color: #fff; border: 1.5px solid rgba(255,255,255,0.4); border-radius: 99px; padding: 6px 12px; display: flex; align-items: center; gap: 5px; cursor: pointer; background: transparent; }
+
+/* Scrollable content area */
+.scroll-content { overflow-y: auto; padding-bottom: 90px; }
+.scroll-content::-webkit-scrollbar { display: none; }
+
+/* Cart Items Card */
+.cart-list { background: #fff; border-radius: 24px; margin: 0 16px 14px; padding: 16px; display: flex; flex-direction: column; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+.cart-item { display: flex; gap: 12px; padding: 14px 0; position: relative; border-bottom: 1px solid #f0f0f0; }
+.cart-item:first-child { padding-top: 0; }
+.cart-item:last-child { border-bottom: none; padding-bottom: 0; }
+.item-img { width: 70px; height: 70px; border-radius: 12px; object-fit: cover; background: #f5f5f5; flex-shrink: 0; }
+.item-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-name { font-size: 13px; font-weight: 700; color: #09090b; line-height: 1.3; }
+.item-variant { font-size: 11px; color: #71717a; }
+.item-price-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; flex-wrap: wrap; }
+.item-price { font-size: 13px; font-weight: 800; color: #09090b; }
+.item-mrp { font-size: 11px; color: #a1a1aa; text-decoration: line-through; }
+.item-disc-pill { background: #FFF3E8; color: #FF7202; font-size: 9.5px; font-weight: 800; border-radius: 99px; padding: 2px 7px; white-space: nowrap; }
+.item-actions { display: flex; align-items: center; margin-top: 7px; }
+.qty-stepper { display: flex; align-items: center; border: 1.5px solid #e4e4e7; border-radius: 99px; overflow: hidden; }
+.qty-btn { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: none; border: none; font-size: 15px; font-weight: 700; cursor: pointer; color: #09090b; }
+.qty-val { font-size: 12px; font-weight: 700; padding: 0 8px; color: #09090b; min-width: 20px; text-align: center; }
+.item-delete { position: absolute; top: 12px; right: 0; color: #a1a1aa; cursor: pointer; }
+
+/* Coupon Card */
+.coupon-card { background: #fff; border-radius: 18px; margin: 0 16px 14px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+.coupon-left { display: flex; align-items: center; gap: 12px; }
+.coupon-icon-box { width: 38px; height: 38px; background: #F5EBE1; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.coupon-text-title { font-size: 13px; font-weight: 700; color: #09090b; }
+.coupon-text-sub { font-size: 11px; color: #71717a; margin-top: 1px; }
+.coupon-arrow { color: #a1a1aa; }
+
+/* Price Details Card */
+.price-card { background: #fff; border-radius: 20px; margin: 0 16px 14px; padding: 0; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+.price-head { font-size: 14px; font-weight: 800; color: #09090b; padding: 14px 16px 10px; border-bottom: 1px solid #f4f4f5; }
+.price-rows { padding: 10px 16px; display: flex; flex-direction: column; gap: 9px; }
+.p-row { display: flex; justify-content: space-between; font-size: 12px; color: #52525b; }
+.p-row.green { color: #16a34a; }
+.price-divider { height: 1px; background: #f0f0f0; margin: 2px 0; }
+.price-total-row { background: #F5EBE1; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+.total-label { font-size: 14px; font-weight: 800; color: #09090b; }
+.total-amt { font-size: 16px; font-weight: 800; color: #09090b; }
+.savings-row { padding: 8px 16px; text-align: center; }
+.savings-text { font-size: 11px; font-weight: 600; color: #16a34a; }
+
+/* Checkout Button */
+.checkout-btn-wrap { padding: 0 16px 16px; }
+.checkout-btn { width: 100%; height: 54px; background: #FF7202; border: none; border-radius: 99px; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Bottom Nav */
+.bottom-nav { position: sticky; bottom: 0; left: 0; width: 100%; background: #141414; border-top: 1px solid #1f1f1f; display: flex; justify-content: space-around; align-items: flex-end; padding: 8px 0 16px; z-index: 100; }
+.nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #71717a; font-size: 10px; cursor: pointer; padding: 0 8px; min-width: 56px; }
+.nav-item.active { color: #FF7202; }
+.nav-item .nav-icon { font-size: 20px; position: relative; }
+.nav-item .nav-label { font-size: 10px; font-weight: 500; }
+.nav-item.active .nav-label { font-weight: 700; }
+.nav-item.active::after { content: ''; position: absolute; bottom: 0; width: 24px; height: 3px; background: #FF7202; border-radius: 99px; }
+.nav-item { position: relative; }
+.nav-badge { position: absolute; top: -4px; right: 2px; background: #FF7202; color: #fff; font-size: 9px; font-weight: 800; min-width: 15px; height: 15px; border-radius: 99px; display: flex; align-items: center; justify-content: center; padding: 0 2px; }
+</style>
+</head>
+<body>
+<div class="mobile-frame">
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="dynamic-island"></div>
+    <div class="status-icons">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="white"><rect x="0" y="4" width="3" height="8" rx="1"/><rect x="4.5" y="2.5" width="3" height="9.5" rx="1"/><rect x="9" y="0.5" width="3" height="11.5" rx="1"/><rect x="13.5" y="0" width="2.5" height="12" rx="1" opacity="0.3"/></svg>
+      <svg width="15" height="12" viewBox="0 0 15 12" fill="white"><path d="M7.5 2.5C9.6 2.5 11.5 3.4 12.8 4.9L14.2 3.4C12.5 1.6 10.1 0.5 7.5 0.5S2.5 1.6 0.8 3.4L2.2 4.9C3.5 3.4 5.4 2.5 7.5 2.5Z" opacity="0.4"/><path d="M7.5 5.5C8.9 5.5 10.1 6.1 11 7L12.4 5.5C11.1 4.1 9.4 3.3 7.5 3.3S3.9 4.1 2.6 5.5L4 7C4.9 6.1 6.1 5.5 7.5 5.5Z" opacity="0.7"/><circle cx="7.5" cy="10" r="1.8"/></svg>
+      <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0" y="1" width="20" height="10" rx="2" stroke="white" stroke-width="1.2"/><rect x="1.2" y="2.2" width="14" height="7.6" rx="1.2" fill="white"/><path d="M21.5 4.5v3c.8-.3 1.3-1 1.3-1.5s-.5-1.2-1.3-1.5z" fill="white" opacity="0.4"/></svg>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="hamburger">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+    <div class="brand-center">
+      <img class="wolf" src="../assets/looktop-wolf-transparent.png" alt="Wolf">
+      <img class="wordmark" src="../assets/looktop-text-transparent.png" alt="LOOKTOP">
+    </div>
+    <div class="header-right">
+      <div class="icon-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </div>
+      <div class="icon-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="badge">3</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scrollable Content -->
+  <div class="scroll-content">
+    <!-- Cart Header Row -->
+    <div class="cart-top">
+      <span class="cart-title">Your Cart (3 Items)</span>
+      <button class="btn-wishlist-all">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        Move to Wishlist
+      </button>
+    </div>
+
+    <!-- Cart Items Card -->
+    <div class="cart-list">
+      <!-- Item 1: Fossil Watch -->
+      <div class="cart-item">
+        <img class="item-img" src="../assets/products/plp_fossil_card.jpg" alt="Fossil Chronograph Watch">
+        <div class="item-details">
+          <div class="item-name">Fossil Chronograph Watch</div>
+          <div class="item-variant">Silver Black</div>
+          <div class="item-price-row">
+            <span class="item-price">₹12,999</span>
+            <span class="item-mrp">₹16,995</span>
+            <span class="item-disc-pill">23% OFF</span>
+          </div>
+          <div class="item-actions">
+            <div class="qty-stepper">
+              <button class="qty-btn">−</button>
+              <span class="qty-val">1</span>
+              <button class="qty-btn">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="item-delete">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+      </div>
+
+      <!-- Item 2: Ray-Ban -->
+      <div class="cart-item">
+        <img class="item-img" src="../assets/categories/cat_card_sunglasses.jpg" alt="Ray-Ban Wayfarer">
+        <div class="item-details">
+          <div class="item-name">Ray-Ban Wayfarer</div>
+          <div class="item-variant">Black</div>
+          <div class="item-price-row">
+            <span class="item-price">₹5,499</span>
+            <span class="item-mrp">₹7,150</span>
+            <span class="item-disc-pill">23% OFF</span>
+          </div>
+          <div class="item-actions">
+            <div class="qty-stepper">
+              <button class="qty-btn">−</button>
+              <span class="qty-val">1</span>
+              <button class="qty-btn">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="item-delete">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+      </div>
+
+      <!-- Item 3: Classic Hoodie -->
+      <div class="cart-item">
+        <img class="item-img" src="../assets/categories/cat_icon_hoodies.jpg" alt="Classic Hoodie">
+        <div class="item-details">
+          <div class="item-name">Classic Hoodie</div>
+          <div class="item-variant">Black • L</div>
+          <div class="item-price-row">
+            <span class="item-price">₹1,999</span>
+            <span class="item-mrp">₹2,599</span>
+            <span class="item-disc-pill">23% OFF</span>
+          </div>
+          <div class="item-actions">
+            <div class="qty-stepper">
+              <button class="qty-btn">−</button>
+              <span class="qty-val">1</span>
+              <button class="qty-btn">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="item-delete">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apply Coupon -->
+    <div class="coupon-card">
+      <div class="coupon-left">
+        <div class="coupon-icon-box">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF7202" stroke-width="2" stroke-linecap="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        </div>
+        <div>
+          <div class="coupon-text-title">Apply Coupon</div>
+          <div class="coupon-text-sub">Get extra discounts on your order</div>
+        </div>
+      </div>
+      <div class="coupon-arrow">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </div>
+
+    <!-- Price Details -->
+    <div class="price-card">
+      <div class="price-head">Price Details</div>
+      <div class="price-rows">
+        <div class="p-row"><span>Item Total</span><span>₹20,497</span></div>
+        <div class="p-row green"><span>Discount</span><span>−₹4,000</span></div>
+        <div class="p-row green"><span>Coupon Discount</span><span>−₹500</span></div>
+        <div class="p-row green"><span>Delivery Charges</span><span>Free</span></div>
+      </div>
+      <div class="price-divider"></div>
+      <div class="price-total-row">
+        <span class="total-label">Total Amount</span>
+        <span class="total-amt">₹15,997</span>
+      </div>
+      <div class="savings-row">
+        <span class="savings-text">🎉 You Save ₹4,500 on this order</span>
+      </div>
+    </div>
+
+    <!-- Checkout Button -->
+    <div class="checkout-btn-wrap">
+      <button class="checkout-btn">Proceed to Checkout →</button>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="nav-item">
+      <div class="nav-icon">🏠</div>
+      <div class="nav-label">Home</div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-icon">🛍️</div>
+      <div class="nav-label">Shop</div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-icon">♡</div>
+      <div class="nav-label">Wishlist</div>
+    </div>
+    <div class="nav-item active">
+      <div class="nav-icon" style="position:relative;">
+        🛒
+        <span class="nav-badge">3</span>
+      </div>
+      <div class="nav-label">Cart</div>
+    </div>
+    <div class="nav-item">
+      <div class="nav-icon">👤</div>
+      <div class="nav-label">Account</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

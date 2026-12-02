@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SEED_STAFF_USERS } from './seed.js';
+import { SEED_STAFF_USERS } from './seed';
 import { StaffRole } from '@looktop/config';
 
 // Mock helper simulating the server-authoritative role switcher logic

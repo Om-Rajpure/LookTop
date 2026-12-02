@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>LookTop — Order Placed Successfully</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #000; display: flex; justify-content: center; padding: 20px 0; font-family: 'Inter', sans-serif; }
+.mobile-frame { width: 390px; background: #0a0a0a; border-radius: 44px; border: 4px solid #2b2b2e; overflow: hidden; position: relative; box-shadow: 0 25px 60px rgba(0,0,0,0.9); padding-bottom: 24px; }
+.status-bar { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; color: #fff; font-size: 13px; font-weight: 600; }
+.header { display: flex; align-items: center; justify-content: center; padding: 10px 18px; border-bottom: 1px solid #1a1a1a; }
+
+/* Success Banner */
+.success-card { text-align: center; padding: 24px 20px 18px; }
+.success-icon-wrap { width: 68px; height: 68px; background: #10B981; border-radius: 99px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 32px; box-shadow: 0 10px 30px rgba(16,185,129,0.3); }
+.success-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+.success-sub { font-size: 13px; color: #a1a1aa; }
+
+/* Order Details Card */
+.details-card { background: #fff; border-radius: 20px; margin: 0 16px 14px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 10px; }
+.d-line { display: flex; justify-content: space-between; font-size: 12px; color: #52525b; }
+.d-line strong { color: #000; }
+
+/* Stepper */
+.track-stepper { display: flex; flex-direction: column; gap: 16px; background: #fff; border-radius: 20px; margin: 0 16px 18px; padding: 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.t-step { display: flex; gap: 12px; position: relative; }
+.t-circle { width: 22px; height: 22px; border-radius: 99px; background: #e4e4e7; color: #71717a; display: flex; align-items: center; justify-content: center; font-size: 11px; z-index: 2; }
+.t-circle.done { background: #10B981; color: #fff; }
+.t-step-info { display: flex; flex-direction: column; }
+.t-step-title { font-size: 12.5px; font-weight: 700; color: #000; }
+.t-step-date { font-size: 11px; color: #71717a; }
+
+/* Buttons */
+.btn-row { display: flex; gap: 12px; padding: 0 16px; }
+.btn-track { flex: 1; background: transparent; border: 1.5px solid #3f3f46; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 700; border-radius: 99px; padding: 12px; cursor: pointer; text-align: center; }
+.btn-cont { flex: 1; background: #FF7202; border: none; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 700; border-radius: 99px; padding: 12px; cursor: pointer; text-align: center; box-shadow: 0 4px 14px rgba(255,114,2,0.4); }
+</style>
+</head>
+<body>
+<div class="mobile-frame">
+  <div class="status-bar"><span>9:41</span><div style="width:90px;height:20px;background:#000;border-radius:14px;"></div><span>5G 100%</span></div>
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:6px;"><img style="height:24px;" src="../assets/looktop-wolf-transparent.png"><img style="height:18px;" src="../assets/looktop-text-transparent.png"></div>
+  </div>
+
+  <div class="success-card">
+    <div class="success-icon-wrap">✓</div>
+    <h1 class="success-title">Order Placed Successfully!</h1>
+    <p class="success-sub">Thank you for shopping with LookTop.</p>
+  </div>
+
+  <div class="details-card">
+    <div class="d-line"><span>Order ID</span><strong>#LL12873946</strong></div>
+    <div class="d-line"><span>Order Date</span><strong>10 Dec, 2026 • 11:24 AM</strong></div>
+    <div class="d-line"><span>Total Amount</span><strong>₹15,997</strong></div>
+    <div class="d-line"><span>Payment Method</span><strong>UPI (Google Pay)</strong></div>
+    <div style="height:1px;background:#e4e4e7;margin:4px 0;"></div>
+    <div class="d-line"><span>Estimated Delivery</span><strong style="color:#FF7202;">12 - 15 Dec, 2026</strong></div>
+  </div>
+
+  <div class="track-stepper">
+    <div class="t-step">
+      <div class="t-circle done">✓</div>
+      <div class="t-step-info">
+        <div class="t-step-title">Order Placed</div>
+        <div class="t-step-date">10 Dec, 2026 • 11:24 AM</div>
+      </div>
+    </div>
+    <div class="t-step">
+      <div class="t-circle">2</div>
+      <div class="t-step-info">
+        <div class="t-step-title">Packed</div>
+        <div class="t-step-date">Expected by 11 Dec, 2026</div>
+      </div>
+    </div>
+    <div class="t-step">
+      <div class="t-circle">3</div>
+      <div class="t-step-info">
+        <div class="t-step-title">Shipped</div>
+        <div class="t-step-date">Expected by 12 Dec, 2026</div>
+      </div>
+    </div>
+    <div class="t-step">
+      <div class="t-circle">4</div>
+      <div class="t-step-info">
+        <div class="t-step-title">Delivered</div>
+        <div class="t-step-date">Expected by 15 Dec, 2026</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-track">Track Order</button>
+    <button class="btn-cont">Continue Shopping →</button>
+  </div>
+</div>
+</body>
+</html>

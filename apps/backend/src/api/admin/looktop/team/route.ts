@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
 import { StaffRole } from '@looktop/config';
-import { SEED_STAFF_USERS } from '../../../../scripts/seed.js';
+import { SEED_STAFF_USERS } from '../../../../scripts/seed';
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const activeRoleHeader = req.headers['x-active-role'] as StaffRole;

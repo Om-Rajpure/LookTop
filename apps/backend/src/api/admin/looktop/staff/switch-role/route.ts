@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
 import { StaffRole, ROLE_DETAILS } from '@looktop/config';
-import { SEED_STAFF_USERS } from '../../../../../scripts/seed.js';
+import { SEED_STAFF_USERS } from '../../../../../scripts/seed';
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const { role } = req.body as { role?: StaffRole };

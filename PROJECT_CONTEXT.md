@@ -45,26 +45,29 @@ LookTop launches with six core lifestyle categories, supported by gender taxonom
 
 ## 3. Brand Identity & Visual Design System
 
-LookTop's visual presentation follows the approved editorial design system:
+LookTop's visual presentation follows the approved official brand identity:
 
 ### 3.1 Color Palette
 
-- **Midnight Black (`#171717`):** Primary text, dominant headlines, primary buttons, borders.
-- **Warm Ivory (`#F4F1EB`):** Primary page background, editorial banners, hero sections.
-- **Muted Champagne (`#C5A46D`):** Refined accent, badges, active indicators, subtle luxury borders.
-- **Soft Stone (`#E7E3DC`):** Secondary cards, divider lines, neutral containers.
-- **Pure White (`#FFFFFF`):** Product card backgrounds, form fields, modal containers.
-- **Slate Grey (`#656565`):** Secondary body text, captions, inactive states, subtle icons.
+- **Jet Black / Canvas Dark (`#0A0A0A` / `#000000`):** Primary storefront and app dark canvas, text headlines, primary dark buttons, borders.
+- **Pure White (`#FFFFFF`):** High-contrast display copy on dark, crisp light card backgrounds on product listing pages (PLP), form fields, modal containers.
+- **Electric Orange (`#FF7202` / `#FF7A00`):** Core brand accent, CTA buttons, active state indicators, wishlist/cart badges, discount tags, orange detailing in the wolf logo and the wordmark 'K'.
+- **Charcoal Surface (`#141414`):** Secondary cards, elevated dark surfaces, category shortcut capsules.
+- **Border Stroke (`#27272A` / `#1F1F23`):** Subtle dividers, hairline card borders, input borders.
+- **Warm Studio Cream (`#F5EBE1`):** Category contrast cards, editorial background accents.
+- **Slate Grey (`#A1A1AA` / `#71717A`):** Secondary body text, captions, inactive states, subtitled meta.
+- **Success Emerald (`#10B981`):** Discount badges, order placement success, stock availability indicators.
 
 ### 3.2 Typography
 
-- **Headings & Display:** `Manrope` (Clean geometric grotesque with high legibility).
-- **Body, UI & Prices:** `Inter` (Neutral, tabular numerals for currency formatting, excellent small-screen legibility).
+- **Headings & Display:** `Plus Jakarta Sans` (Clean geometric grotesque with high impact, matching the italicized modern brand typography).
+- **Body, UI & Prices:** `Inter` (Neutral, tabular numerals for Indian Rupee `₹` currency formatting, excellent small-screen legibility).
 
 ### 3.3 UI/UX Experience Principles
 
-- **Mobile-First Touch Architecture:** Minimum 44×44px interactive tap targets, sticky add-to-bag bar on product detail pages, streamlined 1-step/accordion mobile checkout.
-- **Fast Media & Minimal Shift:** Next.js image optimization, skeleton loaders, strict aspect ratio containers (`3:4` for fashion photography), zero cumulative layout shift (CLS < 0.1).
+- **Mobile-First Touch Architecture:** Minimum 44×44px interactive tap targets, sticky add-to-bag / buy-now bar on product detail pages, streamlined mobile checkout.
+- **Zoomed-in Product Photography:** Strict portrait aspect ratio containers (`4:5` for PLP/grid, `3:4` for editorial, `1:1` for thumbnails), product occupying 75-85% of frame, macro-zoom focus, zero cumulative layout shift (CLS < 0.1).
+- **Official Brand Assets:** Preserved artwork for the LookTop wolf emblem (glowing orange eye and throat plume) and LookTop wordmark (orange 'K' leg, sharp claw hook on 'P').
 - **Ad Destination Performance:** Immediate sub-second perceived load for paid social clicks, direct deep-linking to variants, and persistent cart recovery.
 
 ---

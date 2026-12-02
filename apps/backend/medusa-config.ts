@@ -15,11 +15,11 @@ export default defineConfig({
     },
   },
   admin: {
-    disable: false,
+    disable: true,
   },
   modules: [
     {
-      resolve: './dist/modules/looktop',
+      resolve: './src/modules/looktop',
     },
   ],
 });

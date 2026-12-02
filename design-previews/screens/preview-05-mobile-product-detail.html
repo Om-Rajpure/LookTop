@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LookTop – Product Detail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0A0A0A;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 24px 0 40px;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .phone {
+    width: 390px;
+    min-height: 844px;
+    background: #0A0A0A;
+    border-radius: 44px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 0 10px #1a1a1a, 0 0 0 11px #333, 0 40px 80px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Status Bar ── */
+  .status-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px 10px;
+    background: #0A0A0A;
+    flex-shrink: 0;
+  }
+  .status-time { font-weight: 700; font-size: 15px; color: #fff; }
+  .dynamic-island { width: 90px; height: 28px; background: #000; border-radius: 20px; }
+  .status-icons { display: flex; align-items: center; gap: 6px; color: #fff; }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px;
+    background: #0A0A0A;
+    border-bottom: 1px solid #1e1e1e;
+    flex-shrink: 0;
+  }
+  .header-left { display: flex; align-items: center; }
+  .header-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
+  .header-center img.wolf { height: 26px; }
+  .header-center img.text { height: 18px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .icon-btn { position: relative; cursor: pointer; display: flex; align-items: center; color: #fff; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .badge {
+    position: absolute; top: -6px; right: -7px;
+    background: #FF7202; color: #fff;
+    font-size: 10px; font-weight: 700; min-width: 16px; height: 16px;
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    padding: 0 3px;
+  }
+
+  /* ── Scroll Area ── */
+  .scroll-area {
+    flex: 1; overflow-y: auto;
+    background: #0A0A0A;
+  }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* ── Hero Gallery ── */
+  .hero-gallery {
+    position: relative;
+    width: 100%;
+    height: 400px;
+    background: #0f0f0f;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .hero-gallery img.hero-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  .hero-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, transparent 40%, rgba(0,0,0,0.5) 100%);
+  }
+  .hero-badge-off {
+    position: absolute; top: 14px; left: 14px;
+    background: #FF7202;
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 12px; font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 20px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .hero-counter {
+    position: absolute; top: 14px; right: 14px;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+
+  /* ── Thumbnails ── */
+  .thumbs-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    background: #0A0A0A;
+    overflow-x: auto;
+  }
+  .thumbs-row::-webkit-scrollbar { display: none; }
+  .thumb {
+    width: 60px; height: 60px;
+    border-radius: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid transparent;
+    cursor: pointer;
+    position: relative;
+  }
+  .thumb.active { border-color: #FF7202; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb-placeholder {
+    width: 100%; height: 100%;
+    background: #1F1F1F;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .thumb-video {
+    background: #141414;
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── Product Info Section ── */
+  .product-info {
+    padding: 16px 16px 0;
+    background: #0A0A0A;
+  }
+
+  .product-name {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: #FFFFFF;
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+
+  /* Rating Row */
+  .rating-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .rating-stars {
+    display: flex; align-items: center; gap: 4px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    color: #fff;
+  }
+  .star-icon { color: #F59E0B; font-size: 15px; }
+  .rating-sep { color: #A1A1AA; }
+  .authentic {
+    display: flex; align-items: center; gap: 4px;
+    color: #10B981;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* Price Row */
+  .price-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .price-main {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    color: #FFFFFF;
+  }
+  .price-mrp {
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: #A1A1AA;
+    text-decoration: line-through;
+  }
+  .price-off {
+    background: #FF7202;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── Color Selector ── */
+  .color-section {
+    margin-bottom: 20px;
+    padding: 0 16px;
+    background: #0A0A0A;
+  }
+  .color-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    color: #A1A1AA;
+    margin-bottom: 10px;
+  }
+  .color-label strong { color: #fff; }
+  .color-circles {
+    display: flex; gap: 10px; align-items: center;
+  }
+  .color-circle {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .color-circle.active { border-color: #FF7202; }
+  .color-circle.black { background: #1a1a1a; border: 2px solid #555; }
+  .color-circle.black.active { border-color: #FF7202; }
+  .color-circle.silver { background: linear-gradient(135deg, #e8e8e8, #a0a0a0); }
+  .color-circle.gold { background: linear-gradient(135deg, #f5d060, #c8961b); }
+
+  /* ── Trust Grid ── */
+  .trust-card {
+    margin: 0 16px 20px;
+    background: #141414;
+    border-radius: 16px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .trust-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .trust-icon {
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .trust-icon svg { width: 26px; height: 26px; color: #FF7202; }
+  .trust-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 10px;
+    color: #A1A1AA;
+    text-align: center;
+    line-height: 1.3;
+    font-weight: 500;
+  }
+
+  /* ── Offer Row ── */
+  .offer-row {
+    margin: 0 16px 24px;
+    background: #141414;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .offer-icon { color: #FF7202; }
+  .offer-icon svg { width: 18px; height: 18px; }
+  .offer-text {
+    flex: 1;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    color: #fff;
+    font-weight: 500;
+  }
+  .offer-arrow {
+    color: #A1A1AA;
+    font-size: 18px;
+    font-weight: 300;
+  }
+
+  /* ── Bottom Action Bar ── */
+  .action-bar {
+    display: flex;
+    background: #0A0A0A;
+    border-top: 1px solid #1e1e1e;
+    padding: 12px 16px 28px;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .btn-cart {
+    flex: 1;
+    padding: 14px;
+    background: transparent;
+    border: 2px solid #333;
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-buy {
+    flex: 1;
+    padding: 14px;
+    background: #FF7202;
+    border: none;
+    color: #fff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+
+  /* Section divider */
+  .section-divider {
+    height: 1px;
+    background: #1e1e1e;
+    margin: 0 0 20px;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span class="status-time">9:41</span>
+    <div class="dynamic-island"></div>
+    <div class="status-icons">
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="3" width="3" height="9" rx="1"/><rect x="4.5" y="2" width="3" height="10" rx="1"/><rect x="9" y="1" width="3" height="11" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.5C10.2 2.5 12.2 3.5 13.5 5L15 3.4C13.3 1.3 10.8 0 8 0S2.7 1.3 1 3.4L2.5 5C3.8 3.5 5.8 2.5 8 2.5zm0 3c1.4 0 2.6.6 3.5 1.5L13 5.5C11.7 4 9.9 3 8 3S4.3 4 3 5.5l1.5 1.5C5.4 6.1 6.6 5.5 8 5.5zm0 3c.8 0 1.5.3 2 .8L8 12l-2-1.7c.5-.5 1.2-.8 2-.8z"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="currentColor"><rect x="0" y="1" width="22" height="10" rx="3" stroke="currentColor" stroke-width="1" fill="none"/><rect x="1.5" y="2.5" width="17" height="7" rx="1.5"/><path d="M23 4.5v3c.8-.4 1.3-1 1.3-1.5S23.8 4.9 23 4.5z"/></svg>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="icon-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </div>
+    </div>
+    <div class="header-center">
+      <img class="wolf" src="../assets/looktop-wolf-transparent.png" alt="Wolf">
+      <img class="text" src="../assets/looktop-text-transparent.png" alt="LOOKTOP">
+    </div>
+    <div class="header-right">
+      <div class="icon-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+        <span class="badge">2</span>
+      </div>
+      <div class="icon-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scrollable Content -->
+  <div class="scroll-area">
+
+    <!-- Hero Gallery -->
+    <div class="hero-gallery">
+      <img class="hero-img" src="../assets/products/pdp_hero_watch.jpg" alt="Fossil Chronograph">
+      <div class="hero-overlay"></div>
+      <div class="hero-badge-off">🔥 23% OFF</div>
+      <div class="hero-counter">1 / 6</div>
+    </div>
+
+    <!-- Thumbnails -->
+    <div class="thumbs-row">
+      <div class="thumb active">
+        <img src="../assets/products/pdp_hero_watch.jpg" alt="Thumb 1">
+      </div>
+      <div class="thumb">
+        <img src="../assets/products/plp_fossil_card.jpg" alt="Thumb 2">
+      </div>
+      <div class="thumb">
+        <img src="../assets/products/plp_casio_card.jpg" alt="Thumb 3">
+      </div>
+      <div class="thumb">
+        <img src="../assets/products/plp_dw_card.jpg" alt="Thumb 4">
+      </div>
+      <div class="thumb">
+        <div class="thumb-video">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/><path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="#FF7202"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Info -->
+    <div class="product-info">
+      <div class="product-name">Fossil Chronograph Men's Watch</div>
+
+      <div class="rating-row">
+        <div class="rating-stars">
+          <span class="star-icon">★</span>
+          <span>4.8</span>
+          <span style="color:#A1A1AA;">(1,246 Reviews)</span>
+        </div>
+        <span class="rating-sep">|</span>
+        <div class="authentic">
+          <span>✓</span>
+          <span>100% Authentic</span>
+        </div>
+      </div>
+
+      <div class="price-row">
+        <span class="price-main">₹12,999</span>
+        <span class="price-mrp">₹16,999</span>
+        <span class="price-off">23% OFF</span>
+      </div>
+    </div>
+
+    <div class="section-divider" style="margin:0 16px 20px;"></div>
+
+    <!-- Color Selector -->
+    <div class="color-section">
+      <div class="color-label">Color: <strong>Silver Black</strong></div>
+      <div class="color-circles">
+        <div class="color-circle black active"></div>
+        <div class="color-circle silver"></div>
+        <div class="color-circle gold"></div>
+      </div>
+    </div>
+
+    <!-- Trust Grid -->
+    <div class="trust-card">
+      <div class="trust-item">
+        <div class="trust-icon">
+          <!-- Diamond SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3h12l4 6-10 12L2 9z"/>
+            <path d="M2 9h20M6 3l4 6m4 0l4-6"/>
+          </svg>
+        </div>
+        <div class="trust-label">Premium Quality</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">
+          <!-- Shield SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <polyline points="9 12 11 14 15 10"/>
+          </svg>
+        </div>
+        <div class="trust-label">1 Year Warranty</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">
+          <!-- Box return SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+            <path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>
+            <path d="M7 3.5l5 2.9"/>
+          </svg>
+        </div>
+        <div class="trust-label">Easy Returns</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">
+          <!-- Truck SVG -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13" rx="1"/>
+            <path d="M16 8h4l3 5v3h-7V8z"/>
+            <circle cx="5.5" cy="18.5" r="2.5"/>
+            <circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+        </div>
+        <div class="trust-label">Free Delivery</div>
+      </div>
+    </div>
+
+    <!-- Offer Row -->
+    <div class="offer-row">
+      <div class="offer-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/>
+          <line x1="7" y1="7" x2="7.01" y2="7"/>
+        </svg>
+      </div>
+      <span class="offer-text">Get Flat 10% OFF on Prepaid Orders</span>
+      <span class="offer-arrow">›</span>
+    </div>
+
+  </div>
+
+  <!-- Bottom Action Bar -->
+  <div class="action-bar">
+    <button class="btn-cart">🛒 Add to Cart</button>
+    <button class="btn-buy">⚡ Buy Now</button>
+  </div>
+
+</div>
+</body>
+</html>

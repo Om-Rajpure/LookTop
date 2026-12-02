@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>LookTop — Desktop Product Detail</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #070707; color: #fff; font-family: 'Inter', sans-serif; display: flex; justify-content: center; }
+.desktop-container { width: 1440px; background: #0a0a0a; border: 1px solid #1f1f23; }
+.nav-header { padding: 18px 60px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1a1a1a; background: #0a0a0a; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img.wolf { height: 32px; }
+.brand img.wordmark { height: 22px; }
+
+.breadcrumbs { padding: 18px 60px 8px; font-size: 13px; color: #71717a; display: flex; gap: 8px; }
+.breadcrumbs a { color: #a1a1aa; text-decoration: none; }
+.breadcrumbs span { color: #FF7202; font-weight: 600; }
+
+/* 2-Column PDP */
+.pdp-grid { display: grid; grid-template-columns: 55% 45%; gap: 50px; padding: 20px 60px 80px; }
+.gallery-col { display: flex; gap: 20px; }
+.thumb-strip { display: flex; flex-direction: column; gap: 12px; }
+.thumb-item { width: 72px; height: 72px; border-radius: 14px; background: #141414; border: 2px solid #27272a; overflow: hidden; cursor: pointer; }
+.thumb-item.active { border-color: #FF7202; }
+.thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+.main-stage { flex: 1; height: 560px; background: #121212; border-radius: 28px; overflow: hidden; position: relative; border: 1px solid #242427; }
+.main-stage img { width: 100%; height: 100%; object-fit: cover; }
+
+.details-col { display: flex; flex-direction: column; gap: 16px; }
+.pdp-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 32px; font-weight: 800; color: #fff; line-height: 1.2; }
+.pdp-brand { font-size: 14px; color: #FF7202; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.reviews-row { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #a1a1aa; }
+.reviews-row strong { color: #10B981; }
+
+.price-box { display: flex; align-items: baseline; gap: 14px; margin-top: 6px; }
+.price-big { font-size: 36px; font-weight: 800; color: #fff; }
+.price-mrp { font-size: 18px; color: #71717a; text-decoration: line-through; }
+.disc-pill { background: #FF7202; color: #fff; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+
+.tax-note { font-size: 12px; color: #71717a; }
+
+.actions-row { display: flex; gap: 16px; margin-top: 14px; }
+.btn-pdp-cart { flex: 1; background: transparent; border: 2px solid #3f3f46; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; border-radius: 99px; padding: 16px; cursor: pointer; }
+.btn-pdp-buy { flex: 1; background: #FF7202; border: none; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; border-radius: 99px; padding: 16px; cursor: pointer; box-shadow: 0 6px 20px rgba(255,114,2,0.35); }
+
+.spec-table { margin-top: 24px; border-top: 1px solid #27272a; padding-top: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.spec-line { display: flex; justify-content: space-between; color: #a1a1aa; border-bottom: 1px solid #18181b; padding-bottom: 8px; }
+.spec-line strong { color: #fff; }
+</style>
+</head>
+<body>
+<div class="desktop-container">
+  <header class="nav-header">
+    <div class="brand">
+      <img class="wolf" src="../assets/looktop-wolf-transparent.png" alt="Wolf">
+      <img class="wordmark" src="../assets/looktop-text-transparent.png" alt="LOOKTOP">
+    </div>
+    <div style="font-size:14px;color:#a1a1aa;">Watches • Sunglasses • Belts • Purses • Hoodies • Sports Shoes</div>
+    <div style="color:#FF7202;font-weight:700;font-size:13px;">Cart (2)</div>
+  </header>
+
+  <div class="breadcrumbs">
+    <a href="#">Home</a> / <a href="#">Watches</a> / <a href="#">Chronograph</a> / <span>Fossil Chronograph Men's Watch</span>
+  </div>
+
+  <div class="pdp-grid">
+    <div class="gallery-col">
+      <div class="thumb-strip">
+        <div class="thumb-item active"><img src="../assets/products/pdp_hero_watch.jpg"></div>
+        <div class="thumb-item"><img src="../assets/products/plp_fossil_card.jpg"></div>
+        <div class="thumb-item"><img src="../assets/products/plp_casio_card.jpg"></div>
+        <div class="thumb-item"><img src="../assets/categories/cat_icon_watches.jpg"></div>
+      </div>
+      <div class="main-stage">
+        <img src="../assets/products/pdp_hero_watch.jpg" alt="Fossil Chronograph Watch">
+      </div>
+    </div>
+
+    <div class="details-col">
+      <div class="pdp-brand">LookTop Curated Collection</div>
+      <h1 class="pdp-title">Fossil Chronograph Men's Watch (Silver Black)</h1>
+      <div class="reviews-row">
+        <strong>★ 4.8</strong> (1,246 Verified Customer Reviews) • 🛡️ 100% Authentic Guaranteed
+      </div>
+
+      <div class="price-box">
+        <span class="price-big">₹12,999</span>
+        <span class="price-mrp">₹16,999</span>
+        <span class="disc-pill">23% OFF</span>
+      </div>
+      <div class="tax-note">Inclusive of all taxes. Free Express Shipping on Prepaid Orders.</div>
+
+      <div class="actions-row">
+        <button class="btn-pdp-cart">🛒 Add to Bag</button>
+        <button class="btn-pdp-buy">⚡ Instant Checkout</button>
+      </div>
+
+      <div class="spec-table">
+        <div class="spec-line"><span>Case Diameter</span><strong>44 mm</strong></div>
+        <div class="spec-line"><span>Strap Material</span><strong>Stainless Steel 316L</strong></div>
+        <div class="spec-line"><span>Water Resistance</span><strong>5 ATM (50 Metres)</strong></div>
+        <div class="spec-line"><span>Movement</span><strong>Japanese Quartz Chronograph</strong></div>
+        <div class="spec-line"><span>Warranty</span><strong>2 Years Manufacturer Warranty</strong></div>
+        <div class="spec-line"><span>Country of Origin</span><strong>India (Imported/Marketed by LookTop Retail)</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

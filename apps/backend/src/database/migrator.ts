@@ -1,10 +1,6 @@
 import { Pool } from 'pg';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export async function runMigrations(connectionString?: string) {
   const url = connectionString || process.env.DATABASE_URL;
@@ -69,7 +65,7 @@ export async function runMigrations(connectionString?: string) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (require.main === module) {
   runMigrations().catch((err) => {
     console.error('[Migrator] Fatal error:', err);
     process.exit(1);

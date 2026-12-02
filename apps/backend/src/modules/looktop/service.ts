@@ -1,12 +1,12 @@
 import { MedusaService } from '@medusajs/framework/utils';
-import { CheckoutIntent } from './models/checkout-intent.js';
-import { CheckoutIdempotency } from './models/checkout-idempotency.js';
-import { WebhookInbox } from './models/webhook-inbox.js';
-import { OutboxEvent } from './models/outbox-event.js';
-import { CodVerification } from './models/cod-verification.js';
-import { ConsentLedger } from './models/consent-ledger.js';
-import { RiskFlag } from './models/risk-flag.js';
-import { ProductAttributeValue } from './models/product-attribute-value.js';
+import { CheckoutIntent } from './models/checkout-intent';
+import { CheckoutIdempotency } from './models/checkout-idempotency';
+import { WebhookInbox } from './models/webhook-inbox';
+import { OutboxEvent } from './models/outbox-event';
+import { CodVerification } from './models/cod-verification';
+import { ConsentLedger } from './models/consent-ledger';
+import { RiskFlag } from './models/risk-flag';
+import { ProductAttributeValue } from './models/product-attribute-value';
 import crypto from 'node:crypto';
 
 export class LookTopModuleService extends MedusaService({

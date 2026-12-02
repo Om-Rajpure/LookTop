@@ -1,5 +1,5 @@
 import { Module } from '@medusajs/framework/utils';
-import LookTopModuleService from './service.js';
+import LookTopModuleService from './service';
 
 export const LOOKTOP_MODULE = 'looktopModuleService';
 

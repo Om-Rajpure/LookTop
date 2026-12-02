@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
-import { SEED_STAFF_USERS } from '../../../../../scripts/seed.js';
+import { SEED_STAFF_USERS } from '../../../../../scripts/seed';
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   // In development/test, identify staff from Authorization header or default to Priya (multi-role)

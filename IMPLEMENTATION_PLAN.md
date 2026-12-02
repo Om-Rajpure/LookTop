@@ -57,7 +57,10 @@
 
 - [ ] Scaffold Next.js 14+ / 15 with App Router, TypeScript, and Tailwind CSS.
 - [ ] Implement LookTop design tokens:
-  - Colors: Midnight Black (`#171717`), Warm Ivory (`#F4F1EB`), Muted Champagne (`#C5A46D`), Soft Stone (`#E7E3DC`), Pure White (`#FFFFFF`), Slate Grey (`#656565`).
+  - Colors: Jet Black (`#0A0A0A` / `#000000`), Pure White (`#FFFFFF`), Electric Orange (`#FF7202` / `#FF7A00`), Charcoal Surface (`#141414`), Border (`#27272A`), Studio Cream (`#F5EBE1`).
+  - Typography: Plus Jakarta Sans for headings/display, Inter for body, numbers, and currency (`₹`).
+  - Official brand assets: Preserved LookTop wolf emblem and wordmark with orange detailing.
+  - Photography guidelines: Macro-zoom, portrait ratios (4:5 / 3:4), occupying 75-85% of frame.
   - Typography: `Manrope` for display/headings, `Inter` for body/prices.
 - [ ] Build global responsive storefront shell:
   - Editorial header with sticky navigation and search drawer.
