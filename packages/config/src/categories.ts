@@ -250,3 +250,45 @@ export const CATEGORIES: CategoryDefinition[] = [
     legalMetrologyRequired: true,
   },
 ];
+
+/**
+ * Upcoming / Expansion Categories (kept separate from the 6 core launch CATEGORIES
+ * so existing top-level navigation remains unchanged until full catalog launch).
+ */
+export const EXPANSION_CATEGORIES: CategoryDefinition[] = [
+  {
+    id: 'cat_bottles',
+    name: 'Bottles',
+    handle: 'bottles',
+    description:
+      'Insulated stainless-steel lifestyle bottles crafted for refined everyday hydration.',
+    hsnCode: '7323',
+    defaultGSTRate: 18,
+    attributes: [
+      {
+        key: 'capacity',
+        label: 'Capacity',
+        type: 'select',
+        options: ['500 ml', '750 ml', '1000 ml'],
+        required: true,
+      },
+      {
+        key: 'insulation',
+        label: 'Insulation',
+        type: 'select',
+        options: ['Double-Wall Vacuum (24h Cold / 12h Hot)', 'Single-Wall Steel'],
+        required: true,
+      },
+      {
+        key: 'materialGrade',
+        label: 'Steel Grade',
+        type: 'select',
+        options: ['304 Food-Grade Stainless Steel', '316 Surgical Stainless Steel'],
+        required: true,
+      },
+    ],
+    legalMetrologyRequired: true,
+  },
+];
+
+export const ALL_CATEGORIES: CategoryDefinition[] = [...CATEGORIES, ...EXPANSION_CATEGORIES];

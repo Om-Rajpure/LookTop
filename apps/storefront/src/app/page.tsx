@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
+import HeroCarousel from '@/components/home/HeroCarousel';
 import {
   Heart,
   ArrowRight,
@@ -118,56 +119,8 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-10">
       
-      {/* 1. HERO BANNER (Exact dark magma watch presentation) */}
-      <section className="pt-2 sm:pt-4">
-        <div className="relative rounded-3xl overflow-hidden bg-[#0c0c0e] border border-[#222] shadow-2xl">
-          <div className="grid grid-cols-1 md:grid-cols-2 items-center">
-            {/* Left Content */}
-            <div className="p-6 sm:p-10 z-10 space-y-3 sm:space-y-4">
-              <span className="text-white text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase block">
-                PREMIUM
-              </span>
-              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-looktop-orange leading-none">
-                WATCHES
-              </h1>
-              <div className="w-12 h-1 bg-looktop-orange rounded-full" />
-              <p className="text-stone-300 text-sm sm:text-base font-normal max-w-xs sm:max-w-md">
-                Timeless Styles for Every Occasion
-              </p>
-              <div className="pt-2">
-                <Link
-                  href="/collections/watches"
-                  className="inline-flex items-center gap-2 bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold text-sm sm:text-base px-6 py-3 rounded-full shadow-lg transition-transform active:scale-95"
-                >
-                  Shop Watches →
-                </Link>
-              </div>
-            </div>
-
-            {/* Right Watch Showcase on Volcanic Rock */}
-            <div className="relative h-64 sm:h-96 w-full flex items-center justify-center">
-              <div className="relative w-full h-full">
-                <Image
-                  src="/images/extracted/hero-banner.png"
-                  alt="Premium Chronograph Watch"
-                  fill
-                  priority
-                  className="object-cover object-right"
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 4 Pagination Dots */}
-        <div className="flex items-center justify-center gap-2 pt-3">
-          <span className="w-5 h-2 bg-looktop-orange rounded-full" />
-          <span className="w-2 h-2 bg-stone-700 rounded-full" />
-          <span className="w-2 h-2 bg-stone-700 rounded-full" />
-          <span className="w-2 h-2 bg-stone-700 rounded-full" />
-        </div>
-      </section>
+      {/* 1. LUXURY HERO CAROUSEL */}
+      <HeroCarousel />
 
       {/* 2. QUICK CATEGORY ICONS ROW (5 Squircles) */}
       <section>
