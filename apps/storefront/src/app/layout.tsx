@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { Manrope, Inter, Playfair_Display } from 'next/font/google';
 import './globals.css';
 import Header from '@/components/layout/Header';
@@ -64,6 +65,10 @@ export const metadata: Metadata = {
   },
 };
 
+const GA_MEASUREMENT_ID =
+  process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || 'G-8ZVD4S9MVT';
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-K39VL64C';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -72,6 +77,24 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${manrope.variable} ${inter.variable} ${playfair.variable}`}>
       <body className="min-h-screen flex flex-col bg-black text-white selection:bg-looktop-orange selection:text-white">
+        <Script
+          id="gtm-loader"
+          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
+          strategy="beforeInteractive"
+        />
+        <Script
+          id="ga4-loader"
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+          strategy="beforeInteractive"
+        />
+        <Script id="ga4-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${GA_MEASUREMENT_ID}');
+          `}
+        </Script>
         <CartProvider>
           <Header />
           <main className="flex-1 pb-20 md:pb-0">{children}</main>
