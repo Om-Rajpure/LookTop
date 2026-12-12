@@ -74,6 +74,58 @@ const ATTRIBUTE_LABELS: Record<string, string> = {
 };
 
 /**
+ * Legacy demo cart identifiers from pre-catalog builds mapped strictly to real catalog SKUs.
+ */
+const LEGACY_CART_PRODUCT_ALIASES: Record<
+  string,
+  { productId: string; variantId: string }
+> = {
+  'cart-1': { productId: 'prod_watch_01', variantId: 'var_watch_01_silver' },
+  'cart-2': { productId: 'prod_sunglasses_01', variantId: 'var_sunglasses_01_black' },
+  'cart-3': { productId: 'prod_hoodie_01', variantId: 'var_hoodie_01_l' },
+  'fossil-chronograph-mens-watch': {
+    productId: 'prod_watch_01',
+    variantId: 'var_watch_01_silver',
+  },
+  'rayban-wayfarer-classic': {
+    productId: 'prod_sunglasses_01',
+    variantId: 'var_sunglasses_01_black',
+  },
+  'classic-heavyweight-hoodie-black': {
+    productId: 'prod_hoodie_01',
+    variantId: 'var_hoodie_01_l',
+  },
+};
+
+export function resolveCatalogProductAndVariant(
+  productIdOrHandle: string,
+  variantId?: string
+): { product: LookTopProduct; variant: ProductVariant } | null {
+  const key = productIdOrHandle.trim();
+  const alias = LEGACY_CART_PRODUCT_ALIASES[key.toLowerCase()];
+
+  const product = alias
+    ? FEATURED_PRODUCTS.find((p) => p.id === alias.productId)
+    : FEATURED_PRODUCTS.find(
+        (p) => p.id === key || p.handle.toLowerCase() === key.toLowerCase()
+      );
+
+  if (!product) return null;
+
+  const targetVariantId = alias ? alias.variantId : variantId;
+  const variant =
+    (targetVariantId
+      ? product.variants.find((v) => v.id === targetVariantId)
+      : undefined) ??
+    (product.variantId === targetVariantId ? product.variants[0] : undefined) ??
+    (alias ? product.variants[0] : undefined);
+
+  if (!variant) return null;
+
+  return { product, variant };
+}
+
+/**
  * Approved LookTop customer delivery & review records.
  * Only verified, permission-granted, PII-redacted records may be added here.
  */
@@ -196,12 +248,20 @@ export function validateCartItemsServerSide(
       };
     }
 
-    const product = FEATURED_PRODUCTS.find((p) => p.id === reqItem.product_id);
-    if (!product) {
+    const resolved = resolveCatalogProductAndVariant(reqItem.product_id, reqItem.variant_id);
+    if (!resolved) {
+      const productExists = FEATURED_PRODUCTS.some(
+        (p) =>
+          p.id === reqItem.product_id ||
+          p.handle.toLowerCase() === reqItem.product_id.toLowerCase() ||
+          Boolean(LEGACY_CART_PRODUCT_ALIASES[reqItem.product_id.toLowerCase()])
+      );
       return {
         valid: false,
-        errorCode: 'PRODUCT_NOT_FOUND',
-        errorMessage: `Product ${reqItem.product_id} could not be found in LookTop catalog.`,
+        errorCode: productExists ? 'VARIANT_NOT_FOUND' : 'PRODUCT_NOT_FOUND',
+        errorMessage: productExists
+          ? `Selected variant is not available for ${reqItem.product_id}.`
+          : `Product ${reqItem.product_id} could not be found in LookTop catalog.`,
         items: [],
         subtotal: 0,
         originalSubtotal: 0,
@@ -214,26 +274,7 @@ export function validateCartItemsServerSide(
       };
     }
 
-    const variant =
-      product.variants.find((v) => v.id === reqItem.variant_id) ??
-      (product.variantId === reqItem.variant_id ? product.variants[0] : undefined);
-
-    if (!variant) {
-      return {
-        valid: false,
-        errorCode: 'VARIANT_NOT_FOUND',
-        errorMessage: `Selected variant is not available for ${product.title}.`,
-        items: [],
-        subtotal: 0,
-        originalSubtotal: 0,
-        discountTotal: 0,
-        shippingFee: 0,
-        codEligible: false,
-        codConvenienceFee: 0,
-        totalPrepaid: 0,
-        totalCod: 0,
-      };
-    }
+    const { product, variant } = resolved;
 
     if (!product.inStock || variant.inventoryQuantity <= 0) {
       return {

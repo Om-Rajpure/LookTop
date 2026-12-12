@@ -79,3 +79,30 @@ test('Indian 6-digit postal code validation regex operates accurately', () => {
   assert.equal(pinRegex.test('1234567'), false, '7-digit PIN must fail');
   assert.equal(pinRegex.test('40000A'), false, 'Alpha PIN must fail');
 });
+
+test('Migration 004_looktop_payments_and_cod.sql defines order, payment request, ledger, audit, and COD policy tables', () => {
+  const possiblePaths = [
+    path.join(__dirname, 'migrations', '004_looktop_payments_and_cod.sql'),
+    path.join(__dirname, '..', '..', 'src', 'database', 'migrations', '004_looktop_payments_and_cod.sql'),
+    path.resolve(process.cwd(), 'src', 'database', 'migrations', '004_looktop_payments_and_cod.sql'),
+    path.resolve(process.cwd(), 'apps', 'backend', 'src', 'database', 'migrations', '004_looktop_payments_and_cod.sql'),
+  ];
+  const migrationPath = possiblePaths.find((p) => fs.existsSync(p));
+  assert.ok(migrationPath, 'Migration 004 file must exist');
+
+  const sql = fs.readFileSync(migrationPath, 'utf-8');
+  for (const table of [
+    'looktop_order',
+    'looktop_payment_request',
+    'looktop_payment_ledger',
+    'looktop_payment_audit_event',
+    'looktop_cod_policy_config',
+  ]) {
+    assert.ok(
+      sql.includes(`CREATE TABLE IF NOT EXISTS ${table}`),
+      `Table ${table} must be defined in migration 004`
+    );
+  }
+  assert.ok(sql.includes('verified_utr VARCHAR(64) UNIQUE'));
+  assert.ok(sql.includes('uq_payment_req_submitted_utr'));
+});

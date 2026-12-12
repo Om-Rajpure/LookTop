@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { CATEGORIES } from '@looktop/config';
+import PaymentManagementPanel from '@/components/dashboard/PaymentManagementPanel';
 import {
   Menu,
   Search,
@@ -33,8 +34,21 @@ import {
 } from 'lucide-react';
 
 export default function StaffAdminDashboard() {
-  const [activeView, setActiveView] = useState<'dashboard' | 'switch-role' | 'matrix'>('dashboard');
+  const [activeView, setActiveView] = useState<'dashboard' | 'payments' | 'switch-role' | 'matrix'>('dashboard');
   const [selectedRole, setSelectedRole] = useState('admin');
+
+  const activeStaffEmail =
+    selectedRole === 'support'
+      ? 'support@looktop.in'
+      : selectedRole === 'operations' || selectedRole === 'inventory' || selectedRole === 'delivery'
+      ? 'ops@looktop.in'
+      : 'admin@looktop.in';
+  const activeStaffApiRole: 'ADMIN' | 'OPERATIONS' | 'SUPPORT' =
+    selectedRole === 'support'
+      ? 'SUPPORT'
+      : selectedRole === 'operations' || selectedRole === 'inventory' || selectedRole === 'delivery'
+      ? 'OPERATIONS'
+      : 'ADMIN';
   const [showCatalogManager, setShowCatalogManager] = useState(false);
   const [newProductTitle, setNewProductTitle] = useState('');
   const [assignedCategoryId, setAssignedCategoryId] = useState(CATEGORIES[0]?.id || 'cat_watches');
@@ -146,7 +160,7 @@ export default function StaffAdminDashboard() {
           <button
             type="button"
             onClick={() => setActiveView('dashboard')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
               activeView === 'dashboard'
                 ? 'bg-looktop-orange text-white shadow-md'
                 : 'bg-stone-900 text-stone-300 hover:text-white border border-stone-800'
@@ -157,8 +171,21 @@ export default function StaffAdminDashboard() {
 
           <button
             type="button"
+            onClick={() => setActiveView('payments')}
+            data-testid="dashboard-payments-tab"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
+              activeView === 'payments'
+                ? 'bg-looktop-orange text-white shadow-md'
+                : 'bg-stone-900 text-stone-300 hover:text-white border border-stone-800'
+            }`}
+          >
+            Payments &amp; COD
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveView('switch-role')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
               activeView === 'switch-role'
                 ? 'bg-looktop-orange text-white shadow-md'
                 : 'bg-stone-900 text-stone-300 hover:text-white border border-stone-800'
@@ -371,13 +398,17 @@ export default function StaffAdminDashboard() {
                 <ChevronRight className={`w-3.5 h-3.5 text-stone-400 transition-transform ${showCatalogManager ? 'rotate-90 text-looktop-orange' : ''}`} />
               </button>
 
-              <div className="border border-stone-200 rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setActiveView('payments')}
+                className="border border-stone-200 rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between text-left"
+              >
                 <div className="flex items-center space-x-2.5">
                   <FileText className="w-4 h-4 text-looktop-orange" />
-                  <span className="text-xs font-bold text-black">Manage Orders</span>
+                  <span className="text-xs font-bold text-black">Payments &amp; COD</span>
                 </div>
                 <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-              </div>
+              </button>
 
               <div className="border border-stone-200 rounded-2xl p-3 bg-stone-50/50 hover:border-looktop-orange transition-colors cursor-pointer flex items-center justify-between">
                 <div className="flex items-center space-x-2.5">
@@ -491,6 +522,16 @@ export default function StaffAdminDashboard() {
             </div>
           )}
 
+        </div>
+      )}
+
+      {/* 1B. PAYMENTS & ₹100 COD RECONCILIATION VIEW */}
+      {activeView === 'payments' && (
+        <div className="bg-white rounded-3xl p-4 sm:p-6 text-black shadow-2xl">
+          <PaymentManagementPanel
+            staffEmail={activeStaffEmail}
+            staffRole={activeStaffApiRole}
+          />
         </div>
       )}
 

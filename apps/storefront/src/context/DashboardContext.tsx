@@ -2,60 +2,10 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { StaffRole, StaffProfile, ROLE_DETAILS, ROLE_NAVIGATION, NavGroup } from '@looktop/config';
+import { STAFF_PERSONAS } from '@/lib/staff-personas';
 
 // 5 Test Personas as defined in Document v1.2 Section 12
-export const TEST_STAFF_PERSONAS: StaffProfile[] = [
-  {
-    id: 'usr_support_01',
-    email: 'support@looktop.in',
-    fullName: 'Aarav Sharma',
-    assignedRoles: ['SUPPORT'],
-    activeRole: 'SUPPORT',
-    mfaEnabled: true,
-    isActive: true,
-    createdAt: '2026-11-01',
-  },
-  {
-    id: 'usr_ops_01',
-    email: 'ops@looktop.in',
-    fullName: 'Vikram Verma',
-    assignedRoles: ['OPERATIONS'],
-    activeRole: 'OPERATIONS',
-    mfaEnabled: true,
-    isActive: true,
-    createdAt: '2026-11-01',
-  },
-  {
-    id: 'usr_priya_multi',
-    email: 'priya@looktop.in',
-    fullName: 'Priya Nair',
-    assignedRoles: ['SUPPORT', 'OPERATIONS'],
-    activeRole: 'SUPPORT',
-    mfaEnabled: true,
-    isActive: true,
-    createdAt: '2026-11-01',
-  },
-  {
-    id: 'usr_admin_01',
-    email: 'admin@looktop.in',
-    fullName: 'Rohan Mehta',
-    assignedRoles: ['ADMIN'],
-    activeRole: 'ADMIN',
-    mfaEnabled: true,
-    isActive: true,
-    createdAt: '2026-11-01',
-  },
-  {
-    id: 'usr_founder_all',
-    email: 'founder@looktop.in',
-    fullName: 'LookTop Founder',
-    assignedRoles: ['ADMIN', 'SUPPORT', 'OPERATIONS'],
-    activeRole: 'ADMIN',
-    mfaEnabled: true,
-    isActive: true,
-    createdAt: '2026-11-01',
-  },
-];
+export const TEST_STAFF_PERSONAS: StaffProfile[] = STAFF_PERSONAS;
 
 interface DashboardContextType {
   currentStaff: StaffProfile;

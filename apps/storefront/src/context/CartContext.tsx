@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { POLICIES } from '@looktop/config';
+import { resolveCatalogProductAndVariant } from '@/lib/catalog';
 
 export interface CartItem {
   id: string;
@@ -50,14 +51,38 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isCodSelected, setIsCodSelected] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
 
-  // Load cart from localStorage on mount
+  // Load & sanitize cart from localStorage on mount (migrates legacy demo IDs to canonical catalog IDs)
   useEffect(() => {
     try {
       const saved = localStorage.getItem('looktop_cart');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setItems(parsed);
+          const normalized: CartItem[] = [];
+          for (const raw of parsed) {
+            if (!raw || typeof raw.id !== 'string' || !raw.quantity || raw.quantity < 1) {
+              continue;
+            }
+            const resolved = resolveCatalogProductAndVariant(
+              raw.id,
+              typeof raw.variantId === 'string' ? raw.variantId : undefined
+            );
+            if (!resolved) continue;
+            const { product, variant } = resolved;
+            normalized.push({
+              id: product.id,
+              variantId: variant.id,
+              title: product.title,
+              handle: product.handle,
+              category: product.category,
+              price: variant.price,
+              originalPrice: variant.originalPrice ?? product.originalPrice,
+              image: product.image,
+              variantTitle: variant.title,
+              quantity: Math.max(1, Math.min(variant.inventoryQuantity, Math.floor(raw.quantity))),
+            });
+          }
+          setItems(normalized);
         }
       }
     } catch (e) {
@@ -127,11 +152,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const freeShippingThreshold = POLICIES.shipping.freeShippingThreshold; // 999
   const isFreeShipping = subtotal >= freeShippingThreshold || subtotal === 0;
   const shippingFee = isFreeShipping ? 0 : POLICIES.shipping.flatShippingFee; // 79
-  const codFee = isCodSelected && subtotal > 0 ? POLICIES.cashOnDelivery.convenienceFee : 0; // 49
+  // COD uses ₹100 online advance deducted from order total, never an extra charge
+  const codFee = 0;
 
   const freeShippingProgress = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
   const amountNeededForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
-  const total = subtotal + shippingFee + codFee;
+  const total = subtotal + shippingFee;
 
   return (
     <CartContext.Provider

@@ -1,104 +1,191 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { POLICIES } from '@looktop/config';
+import { POLICIES, type PaymentMethod } from '@looktop/config';
 import { useCart } from '@/context/CartContext';
+import type {
+  CodPolicyConfig,
+  LookTopOrder,
+  LookTopPaymentRequest,
+} from '@/lib/payment-engine';
 import {
   ChevronLeft,
   Search,
   ShoppingBag,
   MapPin,
-  ChevronRight,
   ShieldCheck,
-  Lock,
-  CreditCard,
-  Building,
-  Wallet,
-  Package,
-  Info,
+  QrCode,
+  Landmark,
+  Banknote,
+  Copy,
   Check,
   AlertCircle,
+  Clock,
+  RefreshCw,
+  Upload,
+  ExternalLink,
+  Mail,
 } from 'lucide-react';
+
+interface BeneficiaryPublicSummary {
+  providerMode: 'personal_direct' | 'merchant_gateway';
+  upiConfigured: boolean;
+  upiVpa: string | null;
+  upiPayeeName: string;
+  staticQrUrl: string | null;
+  bankTransferConfigured: boolean;
+  bankDetails: {
+    accountHolder: string;
+    bankName: string;
+    accountNumber: string;
+    ifsc: string;
+  } | null;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const {
-    items,
-    itemCount,
-    subtotal,
-    shippingFee,
-    isCodSelected,
-    setIsCodSelected,
-    codFee,
-    total,
-    clearCart,
-  } = useCart();
+  const { items, itemCount, subtotal, shippingFee, clearCart } = useCart();
 
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<'address' | 'payment' | 'pay'>('address');
   const [selectedDelivery, setSelectedDelivery] = useState<'standard' | 'express'>('standard');
-  const [selectedPayment, setSelectedPayment] = useState<
-    'upi' | 'card' | 'netbanking' | 'wallets' | 'cod'
-  >('upi');
+  const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>('UPI_FULL');
+
+  // Indian delivery address
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [addressLine, setAddressLine] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
   const [pincode, setPincode] = useState('');
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
+  // Server payment config & policy
+  const [beneficiary, setBeneficiary] = useState<BeneficiaryPublicSummary | null>(null);
+  const [codPolicy, setCodPolicy] = useState<CodPolicyConfig | null>(null);
+
+  // Active created order + payment request
+  const [activeOrder, setActiveOrder] = useState<LookTopOrder | null>(null);
+  const [activePaymentRequest, setActivePaymentRequest] =
+    useState<LookTopPaymentRequest | null>(null);
+
+  // UTR & Screenshot proof submission
+  const [utrInput, setUtrInput] = useState('');
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
+  const [screenshotName, setScreenshotName] = useState<string | null>(null);
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Stable idempotency key per checkout session attempt
+  const [idempotencyKey, setIdempotencyKey] = useState<string>('');
+  useEffect(() => {
+    setIdempotencyKey(`lt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/store/payments/config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.beneficiary) setBeneficiary(data.beneficiary);
+        if (data?.codPolicy) setCodPolicy(data.codPolicy);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const expressSurcharge = selectedDelivery === 'express' ? 99 : 0;
+  const orderTotal = subtotal + shippingFee + expressSurcharge;
+  const codAdvanceAmount = Math.min(orderTotal, POLICIES.cashOnDelivery.advanceAmount);
+  const codRemainingAmount = Math.max(0, orderTotal - codAdvanceAmount);
   const codEligible =
     POLICIES.cashOnDelivery.enabled &&
     subtotal >= POLICIES.cashOnDelivery.minCartValue &&
     subtotal <= POLICIES.cashOnDelivery.maxCartValue;
 
-  const expressSurcharge = selectedDelivery === 'express' ? 99 : 0;
-  const effectiveTotal = total + expressSurcharge;
-
-  const mrpTotal = items.reduce(
-    (acc, item) => acc + (item.originalPrice ?? item.price) * item.quantity,
-    0
+  const mrpTotal = useMemo(
+    () =>
+      items.reduce(
+        (acc, item) => acc + (item.originalPrice ?? item.price) * item.quantity,
+        0
+      ),
+    [items]
   );
   const totalSavings = Math.max(0, mrpTotal - subtotal);
 
-  const handleSelectPayment = (id: 'upi' | 'card' | 'netbanking' | 'wallets' | 'cod') => {
-    if (id === 'cod' && !codEligible) return;
-    setSelectedPayment(id);
-    setIsCodSelected(id === 'cod');
-    setCheckoutError(null);
+  const copyValue = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // Clipboard API unavailable
+    }
   };
 
   const handleContinueToPayment = () => {
     if (items.length === 0) {
-      setCheckoutError('Your cart is empty. Please add a product first.');
+      setErrorMsg('Your cart is empty. Please add a product first.');
       return;
     }
     if (!fullName.trim() || !/^[6-9][0-9]{9}$/.test(phone.trim())) {
-      setCheckoutError('Please enter your full name and a valid 10-digit Indian mobile number.');
+      setErrorMsg('Please enter your full name and a valid 10-digit Indian mobile number.');
       return;
     }
-    if (!addressLine.trim() || !city.trim() || !stateName.trim() || !/^[1-9][0-9]{5}$/.test(pincode.trim())) {
-      setCheckoutError('Please complete your Indian delivery address and valid 6-digit PIN code.');
+    if (
+      !addressLine.trim() ||
+      !city.trim() ||
+      !stateName.trim() ||
+      !/^[1-9][0-9]{5}$/.test(pincode.trim())
+    ) {
+      setErrorMsg(
+        'Please complete your Indian delivery address and a valid 6-digit PIN code.'
+      );
       return;
     }
-    setCheckoutError(null);
-    setCurrentStep(2);
+    if (/^9[0-9]/.test(pincode.trim())) {
+      setErrorMsg('Delivery is currently unavailable for APO/FPO or restricted postal codes.');
+      return;
+    }
+    setErrorMsg(null);
+    setStep('payment');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePaySecurely = async () => {
+  const handleCreateOrderAndPayment = async () => {
+    if (selectedPayment === 'COD_ADVANCE' && !codEligible) {
+      setErrorMsg(
+        `Cash on Delivery is available on orders of ₹${POLICIES.cashOnDelivery.minCartValue} and above.`
+      );
+      return;
+    }
+
     setSubmitting(true);
-    setCheckoutError(null);
+    setErrorMsg(null);
+    setInfoMsg(null);
+
     try {
-      const response = await fetch('/api/store/checkout-intent', {
+      const response = await fetch('/api/store/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
-          mode: 'buy_now',
+          idempotency_key: idempotencyKey,
+          delivery_speed: selectedDelivery,
+          payment_method: selectedPayment,
+          shipping_address: {
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            addressLine: addressLine.trim(),
+            city: city.trim(),
+            state: stateName.trim(),
+            pincode: pincode.trim(),
+          },
           items: items.map((item) => ({
             product_id: item.id,
             variant_id: item.variantId,
@@ -106,76 +193,126 @@ export default function CheckoutPage() {
           })),
         }),
       });
-      const data = await response.json();
+
+      const payload = await response.json();
       if (!response.ok) {
-        setCheckoutError(data?.error?.message || 'Unable to validate order items.');
-        setSubmitting(false);
+        setErrorMsg(payload?.error?.message || 'Unable to initiate order payment.');
         return;
       }
 
+      setActiveOrder(payload.order as LookTopOrder);
+      setActivePaymentRequest(payload.paymentRequest as LookTopPaymentRequest);
+      if (payload.beneficiary) setBeneficiary(payload.beneficiary);
+      if (payload.codPolicy) setCodPolicy(payload.codPolicy);
       clearCart();
-      router.push('/order-success');
+      setStep('pay');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
-      setCheckoutError('Network error while validating checkout intent. Please try again.');
+      setErrorMsg('Network error while creating your order. Please try again.');
+    } finally {
       setSubmitting(false);
     }
   };
 
-  const paymentOptions = [
-    {
-      id: 'upi' as const,
-      name: 'UPI',
-      desc: 'Pay with Google Pay, PhonePe, Paytm & BHIM',
-      icon: (
-        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center font-bold text-[10px] text-emerald-600">
-          UPI
-        </div>
-      ),
-      disabled: false,
-    },
-    {
-      id: 'card' as const,
-      name: 'Credit / Debit Card',
-      desc: 'Visa, Mastercard, RuPay & Maestro',
-      icon: <CreditCard className="w-5 h-5 text-stone-700" />,
-      disabled: false,
-    },
-    {
-      id: 'netbanking' as const,
-      name: 'Net Banking',
-      desc: 'All major Indian banks supported',
-      icon: <Building className="w-5 h-5 text-blue-600" />,
-      disabled: false,
-    },
-    {
-      id: 'wallets' as const,
-      name: 'Wallets',
-      desc: 'Amazon Pay, Mobikwik & PhonePe Wallet',
-      icon: <Wallet className="w-5 h-5 text-amber-600" />,
-      disabled: false,
-    },
-    {
-      id: 'cod' as const,
-      name: 'Cash on Delivery (COD)',
-      desc: codEligible
-        ? `₹${POLICIES.cashOnDelivery.convenienceFee} COD handling fee • OTP verification required`
-        : `Available on orders ₹${POLICIES.cashOnDelivery.minCartValue.toLocaleString(
-            'en-IN'
-          )}–₹${POLICIES.cashOnDelivery.maxCartValue.toLocaleString('en-IN')} only`,
-      icon: <Package className="w-5 h-5 text-orange-600" />,
-      disabled: !codEligible,
-    },
-  ];
+  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setErrorMsg('Please upload a PNG, JPG, or WebP payment screenshot.');
+      return;
+    }
+    if (file.size > 1_800_000) {
+      setErrorMsg('Screenshot file size must be under 1.8 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setScreenshotDataUrl(reader.result);
+        setScreenshotName(file.name);
+        setErrorMsg(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitUtr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePaymentRequest) return;
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    try {
+      const response = await fetch(
+        `/api/store/payments/${activePaymentRequest.id}/submit-utr`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            utr: utrInput.trim(),
+            screenshot_data_url: screenshotDataUrl,
+          }),
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) {
+        setErrorMsg(data?.error?.message || 'Unable to submit UTR reference.');
+        return;
+      }
+
+      setActiveOrder(data.order as LookTopOrder);
+      setActivePaymentRequest(data.paymentRequest as LookTopPaymentRequest);
+      setInfoMsg(data.message);
+    } catch {
+      setErrorMsg('Network error while submitting UTR. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRefreshStatus = async () => {
+    if (!activeOrder) return;
+    setRefreshingStatus(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch(`/api/store/orders/${activeOrder.id}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveOrder(data.order);
+        const primaryReq = data.paymentRequests?.[0] ?? null;
+        setActivePaymentRequest(primaryReq);
+        if (data.order?.orderStatus === 'CONFIRMED') {
+          router.push(`/order-success?orderId=${data.order.id}`);
+        }
+      }
+    } finally {
+      setRefreshingStatus(false);
+    }
+  };
+
+  const isConfirmed = activeOrder?.orderStatus === 'CONFIRMED';
+  const isUnderVerification =
+    activePaymentRequest?.status === 'UNDER_VERIFICATION' ||
+    activeOrder?.paymentStatus === 'UNDER_VERIFICATION';
+  const isRejected = activePaymentRequest?.status === 'PAYMENT_FAILED';
 
   return (
-    <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-2xl mx-auto px-3 sm:px-6 space-y-4">
+    <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-3xl mx-auto px-3 sm:px-6 space-y-4">
       {/* Top Header Row */}
-      <div className="pt-2 sm:pt-4 flex items-center justify-between">
+      <div className="pt-3 sm:pt-4 flex items-center justify-between">
         <button
           type="button"
           onClick={() => {
-            if (currentStep === 2) setCurrentStep(1);
-            else router.push('/cart');
+            if (step === 'payment') setStep('address');
+            else if (step === 'address') router.push('/cart');
+            else router.push('/collections');
           }}
           className="p-1.5 text-white hover:text-looktop-orange transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center -ml-1"
           aria-label="Back"
@@ -207,18 +344,28 @@ export default function CheckoutPage() {
             aria-label="Cart"
           >
             <ShoppingBag className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-              {itemCount}
-            </span>
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                {itemCount}
+              </span>
+            )}
           </Link>
         </div>
       </div>
 
-      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Checkout</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          {step === 'pay' ? 'Complete Order Payment' : 'Checkout'}
+        </h1>
+        <span className="text-xs text-stone-400">
+          {step === 'address' ? 'Step 1 of 3' : step === 'payment' ? 'Step 2 of 3' : 'Step 3 of 3'}
+        </span>
+      </div>
 
-      {items.length === 0 ? (
+      {/* Empty Cart Gate (only before order is created) */}
+      {step !== 'pay' && items.length === 0 ? (
         <div className="bg-[#141416] border border-stone-800 rounded-3xl p-8 text-center space-y-4">
-          <p className="text-sm text-stone-300">Your bag is currently empty.</p>
+          <p className="text-sm text-stone-300">Your shopping bag is currently empty.</p>
           <Link
             href="/collections"
             className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-looktop-orange text-white text-xs font-bold"
@@ -227,58 +374,57 @@ export default function CheckoutPage() {
           </Link>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl p-4 sm:p-6 text-black space-y-5 shadow-2xl">
-          {/* Step Progress Indicator */}
-          <div className="flex items-center justify-between px-4 sm:px-8 py-2">
-            <div className="flex flex-col items-center">
-              <div className="w-7 h-7 rounded-full bg-looktop-orange text-white flex items-center justify-center text-xs font-bold shadow-sm">
-                <Check className="w-4 h-4 stroke-[3]" />
-              </div>
-              <span className="text-[11px] font-bold text-looktop-orange mt-1">Address</span>
-            </div>
-
-            <div
-              className={`flex-1 h-0.5 mx-2 ${
-                currentStep === 2 ? 'bg-looktop-orange' : 'bg-stone-200'
-              }`}
-            />
-
-            <div className="flex flex-col items-center">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                  currentStep === 2
-                    ? 'bg-looktop-orange text-white shadow-sm'
-                    : 'bg-stone-200 text-stone-600'
-                }`}
-              >
-                2
-              </div>
-              <span
-                className={`text-[11px] font-bold mt-1 ${
-                  currentStep === 2 ? 'text-looktop-orange' : 'text-stone-500'
-                }`}
-              >
-                Payment
-              </span>
-            </div>
+        <div className="bg-[#141416] border border-stone-800 rounded-3xl p-4 sm:p-6 text-white space-y-5 shadow-2xl">
+          {/* Step Progress Bar */}
+          <div className="flex items-center justify-between px-2 sm:px-6 pb-2 border-b border-stone-800">
+            {[
+              { id: 'address', label: '1. Address' },
+              { id: 'payment', label: '2. Payment Method' },
+              { id: 'pay', label: '3. Pay & Verify' },
+            ].map((item, idx) => {
+              const currentIdx = step === 'address' ? 0 : step === 'payment' ? 1 : 2;
+              const isDoneOrCurrent = idx <= currentIdx;
+              return (
+                <div key={item.id} className="flex items-center gap-2">
+                  <span
+                    className={`text-xs font-bold ${
+                      isDoneOrCurrent ? 'text-looktop-orange' : 'text-stone-500'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
-          {checkoutError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{checkoutError}</span>
+          {errorMsg && (
+            <div
+              role="alert"
+              className="bg-red-950/50 border border-red-800 text-red-200 rounded-2xl p-3.5 text-xs sm:text-sm flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
-          {currentStep === 1 && (
+          {infoMsg && (
+            <div
+              role="status"
+              className="bg-emerald-950/40 border border-emerald-700/60 text-emerald-200 rounded-2xl p-3.5 text-xs sm:text-sm flex items-start gap-2.5"
+            >
+              <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>{infoMsg}</span>
+            </div>
+          )}
+
+          {/* STEP 1: ADDRESS & DELIVERY */}
+          {step === 'address' && (
             <div className="space-y-5">
-              {/* Indian Delivery Address Form */}
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-looktop-orange" />
-                  <h2 className="text-xs sm:text-sm font-bold text-black tracking-tight">
-                    Indian Delivery Address
-                  </h2>
+                  <h2 className="text-sm font-bold text-white">Indian Delivery Address</h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -287,7 +433,8 @@ export default function CheckoutPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Full Name"
-                    className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none"
+                    aria-label="Full Name"
+                    className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                   <input
                     type="tel"
@@ -296,7 +443,8 @@ export default function CheckoutPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
                     placeholder="10-digit Mobile Number"
-                    className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none"
+                    aria-label="Mobile Number"
+                    className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                 </div>
 
@@ -305,23 +453,26 @@ export default function CheckoutPage() {
                   value={addressLine}
                   onChange={(e) => setAddressLine(e.target.value)}
                   placeholder="House / Flat No., Building, Street, Locality"
-                  className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none"
+                  aria-label="Street Address"
+                  className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                 />
 
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="City"
-                    className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none"
+                    aria-label="City"
+                    className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                   <input
                     type="text"
                     value={stateName}
                     onChange={(e) => setStateName(e.target.value)}
                     placeholder="State"
-                    className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none"
+                    aria-label="State"
+                    className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                   <input
                     type="text"
@@ -332,234 +483,720 @@ export default function CheckoutPage() {
                       setPincode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))
                     }
                     placeholder="6-digit PIN"
-                    className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none"
+                    aria-label="PIN code"
+                    className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                 </div>
               </div>
 
-              {/* Delivery Options */}
+              {/* Delivery Speed */}
               <div className="space-y-2.5">
-                <h2 className="text-xs sm:text-sm font-bold text-black tracking-tight">
-                  Delivery Options
-                </h2>
+                <h2 className="text-sm font-bold text-white">Delivery Options</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDelivery('standard')}
+                    className={`text-left border rounded-2xl p-3.5 flex items-center justify-between transition-all ${
+                      selectedDelivery === 'standard'
+                        ? 'border-looktop-orange bg-looktop-orange/10'
+                        : 'border-stone-800 bg-black/50 hover:border-stone-600'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-white">Standard Delivery</p>
+                      <p className="text-[11px] text-stone-400">
+                        {POLICIES.shipping.estimatedDeliveryDaysMin}–
+                        {POLICIES.shipping.estimatedDeliveryDaysMax} business days
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-400">
+                      {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedDelivery('standard')}
-                  className={`w-full text-left border rounded-2xl p-3.5 flex items-center justify-between transition-all ${
-                    selectedDelivery === 'standard'
-                      ? 'border-looktop-orange bg-[#FFF8F2]'
-                      : 'border-stone-200 hover:border-stone-400'
-                  }`}
-                >
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-black">Standard Delivery</p>
-                    <p className="text-[11px] text-stone-500">
-                      {POLICIES.shipping.estimatedDeliveryDaysMin}–
-                      {POLICIES.shipping.estimatedDeliveryDaysMax} business days
-                    </p>
-                  </div>
-                  <span className="text-xs sm:text-sm font-bold text-emerald-600">
-                    {shippingFee === 0 ? 'Free' : `₹${shippingFee}`}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedDelivery('express')}
-                  className={`w-full text-left border rounded-2xl p-3.5 flex items-center justify-between transition-all ${
-                    selectedDelivery === 'express'
-                      ? 'border-looktop-orange bg-[#FFF8F2]'
-                      : 'border-stone-200 hover:border-stone-400'
-                  }`}
-                >
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-black">Express Air Delivery</p>
-                    <p className="text-[11px] text-stone-500">1–2 business days (Metro PINs)</p>
-                  </div>
-                  <span className="text-xs sm:text-sm font-bold text-black">+₹99</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDelivery('express')}
+                    className={`text-left border rounded-2xl p-3.5 flex items-center justify-between transition-all ${
+                      selectedDelivery === 'express'
+                        ? 'border-looktop-orange bg-looktop-orange/10'
+                        : 'border-stone-800 bg-black/50 hover:border-stone-600'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-white">Express Air</p>
+                      <p className="text-[11px] text-stone-400">1–2 business days (Metro PINs)</p>
+                    </div>
+                    <span className="text-xs font-bold text-white">+₹99</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Order Summary Strip */}
-              <div className="border border-stone-200 rounded-2xl p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-black">
+              {/* Order Summary */}
+              <div className="bg-black/60 border border-stone-800 rounded-2xl p-3.5 space-y-3">
+                <div className="flex items-center justify-between text-xs font-bold text-white">
                   <span>
-                    Order Summary ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
+                    Order Items ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
                   </span>
                   <Link href="/cart" className="text-looktop-orange hover:underline">
-                    Edit Cart
+                    Edit Bag
                   </Link>
                 </div>
-                <div className="space-y-2">
+
+                <div className="space-y-2.5">
                   {items.map((item) => (
                     <div
                       key={`${item.id}-${item.variantId}`}
-                      className="flex items-center justify-between gap-2 text-xs"
+                      className="flex items-center justify-between gap-2.5 text-xs"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="relative w-10 h-10 rounded-lg border border-stone-200 bg-stone-50 overflow-hidden shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative w-11 h-11 rounded-lg border border-stone-800 bg-[#141416] overflow-hidden shrink-0">
                           <Image
                             src={item.image}
                             alt={item.title}
                             fill
                             className="object-cover"
-                            sizes="40px"
+                            sizes="44px"
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-black truncate">{item.title}</p>
-                          <p className="text-[11px] text-stone-500 truncate">
+                          <p className="font-semibold text-white truncate">{item.title}</p>
+                          <p className="text-[11px] text-stone-400 truncate">
                             {item.variantTitle} × {item.quantity}
                           </p>
                         </div>
                       </div>
-                      <span className="font-bold text-black shrink-0">
+                      <span className="font-bold text-white shrink-0">
                         ₹{(item.price * item.quantity).toLocaleString('en-IN')}
                       </span>
                     </div>
                   ))}
                 </div>
-              </div>
 
-              {/* Price Details */}
-              <div className="space-y-2 pt-1 border-t border-stone-100">
-                <div className="space-y-1.5 text-xs sm:text-sm">
-                  <div className="flex justify-between text-stone-700">
-                    <span>MRP Total</span>
-                    <span className="font-bold text-black">
-                      ₹{mrpTotal.toLocaleString('en-IN')}
-                    </span>
-                  </div>
+                <div className="pt-2 border-t border-stone-800 space-y-1 text-xs">
                   {totalSavings > 0 && (
-                    <div className="flex justify-between text-emerald-600 font-medium">
-                      <span>Discount</span>
+                    <div className="flex justify-between text-emerald-400">
+                      <span>Product Savings</span>
                       <span>- ₹{totalSavings.toLocaleString('en-IN')}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-stone-700">
-                    <span className="inline-flex items-center gap-1">
-                      Delivery Charges <Info className="w-3 h-3 text-stone-400" />
-                    </span>
-                    <span className="font-semibold text-emerald-600">
+                  <div className="flex justify-between text-stone-300">
+                    <span>Delivery Charges</span>
+                    <span>
                       {shippingFee + expressSurcharge === 0
-                        ? 'Free'
+                        ? 'FREE'
                         : `₹${shippingFee + expressSurcharge}`}
                     </span>
                   </div>
-                </div>
-
-                <div className="bg-[#FFF8F2] border border-orange-100 rounded-2xl p-3.5 flex items-center justify-between mt-2">
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-black">Total Amount</p>
-                    {totalSavings > 0 && (
-                      <p className="text-[11px] text-stone-500">
-                        You save ₹{totalSavings.toLocaleString('en-IN')} on this order
-                      </p>
-                    )}
+                  <div className="flex justify-between text-sm font-extrabold text-white pt-1">
+                    <span>Order Total (incl. GST)</span>
+                    <span>₹{orderTotal.toLocaleString('en-IN')}</span>
                   </div>
-                  <span className="text-xl sm:text-2xl font-extrabold text-black">
-                    ₹{effectiveTotal.toLocaleString('en-IN')}
-                  </span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleContinueToPayment}
-                className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98"
+                className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99]"
               >
-                <span>Continue to Payment →</span>
+                <span>Continue to Payment Method →</span>
               </button>
             </div>
           )}
 
-          {currentStep === 2 && (
+          {/* STEP 2: THREE OFFICIAL PAYMENT OPTIONS */}
+          {step === 'payment' && (
             <div className="space-y-4">
-              <h2 className="text-xs sm:text-sm font-bold text-black tracking-tight">
-                Select Payment Method
-              </h2>
+              <div className="space-y-1">
+                <h2 className="text-sm sm:text-base font-bold text-white">
+                  Choose Your Payment Method
+                </h2>
+                <p className="text-xs text-stone-400">
+                  Order Total:{' '}
+                  <strong className="text-white">₹{orderTotal.toLocaleString('en-IN')}</strong>{' '}
+                  • 15-minute inventory reservation starts when you proceed.
+                </p>
+              </div>
 
-              <div className="space-y-2">
-                {paymentOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={opt.disabled}
-                    onClick={() => handleSelectPayment(opt.id)}
-                    className={`w-full text-left border rounded-2xl p-3.5 flex items-center justify-between transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                      selectedPayment === opt.id
-                        ? 'border-looktop-orange bg-[#FFF8F2]'
-                        : 'border-stone-200 hover:border-stone-400'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <div
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          selectedPayment === opt.id
-                            ? 'border-looktop-orange'
-                            : 'border-stone-400'
-                        }`}
-                      >
-                        {selectedPayment === opt.id && (
-                          <div className="w-2 h-2 rounded-full bg-looktop-orange" />
-                        )}
-                      </div>
+              {/* 1. UPI — PAY FULL AMOUNT */}
+              <button
+                type="button"
+                onClick={() => setSelectedPayment('UPI_FULL')}
+                data-testid="payment-option-upi"
+                className={`w-full text-left border rounded-2xl p-4 transition-all space-y-1.5 ${
+                  selectedPayment === 'UPI_FULL'
+                    ? 'border-looktop-orange bg-looktop-orange/10'
+                    : 'border-stone-800 bg-black/50 hover:border-stone-600'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <QrCode className="w-5 h-5 text-looktop-orange shrink-0" />
+                    <span className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
+                      UPI — PAY FULL AMOUNT
+                    </span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-extrabold text-white">
+                    ₹{orderTotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-300 pl-7">
+                  Pay instantly via Google Pay, PhonePe, Paytm, BHIM, or any UPI app using QR or
+                  UPI ID.
+                </p>
+              </button>
 
-                      <div className="shrink-0">{opt.icon}</div>
+              {/* 2. BANK TRANSFER — PAY FULL AMOUNT */}
+              <button
+                type="button"
+                onClick={() => setSelectedPayment('BANK_TRANSFER')}
+                data-testid="payment-option-bank"
+                className={`w-full text-left border rounded-2xl p-4 transition-all space-y-1.5 ${
+                  selectedPayment === 'BANK_TRANSFER'
+                    ? 'border-looktop-orange bg-looktop-orange/10'
+                    : 'border-stone-800 bg-black/50 hover:border-stone-600'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Landmark className="w-5 h-5 text-looktop-orange shrink-0" />
+                    <span className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
+                      BANK TRANSFER — PAY FULL AMOUNT
+                    </span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-extrabold text-white">
+                    ₹{orderTotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-300 pl-7">
+                  Pay via NEFT or IMPS to LookTop&apos;s bank account and submit your UTR
+                  reference number for verification.
+                </p>
+              </button>
 
-                      <div>
-                        <p className="text-xs sm:text-sm font-bold text-black leading-tight">
-                          {opt.name}
-                        </p>
-                        <p className="text-[11px] text-stone-500">{opt.desc}</p>
-                      </div>
+              {/* 3. CASH ON DELIVERY — PAY ₹100 ADVANCE */}
+              <button
+                type="button"
+                disabled={!codEligible}
+                onClick={() => codEligible && setSelectedPayment('COD_ADVANCE')}
+                data-testid="payment-option-cod"
+                className={`w-full text-left border rounded-2xl p-4 transition-all space-y-2.5 disabled:opacity-50 disabled:cursor-not-allowed ${
+                  selectedPayment === 'COD_ADVANCE'
+                    ? 'border-looktop-orange bg-looktop-orange/10'
+                    : 'border-stone-800 bg-black/50 hover:border-stone-600'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Banknote className="w-5 h-5 text-looktop-orange shrink-0" />
+                    <span className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
+                      CASH ON DELIVERY — PAY ₹{codAdvanceAmount} ADVANCE
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-looktop-orange shrink-0">
+                    Pay ₹{codAdvanceAmount} Now
+                  </span>
+                </div>
+
+                <p className="text-xs text-stone-200 pl-7">
+                  Pay ₹{codAdvanceAmount} now to confirm your order. The remaining amount can be
+                  paid upon delivery.
+                </p>
+
+                {codEligible ? (
+                  <div className="ml-7 bg-black/70 border border-stone-800 rounded-xl p-3 space-y-1 text-xs">
+                    <div className="flex justify-between text-stone-300">
+                      <span>Order Total</span>
+                      <span className="font-semibold text-white">
+                        ₹{orderTotal.toLocaleString('en-IN')}
+                      </span>
                     </div>
-
-                    <ChevronRight className="w-4 h-4 text-stone-400" />
-                  </button>
-                ))}
-              </div>
-
-              <div className="bg-[#FFF8F2] border border-orange-200/80 rounded-2xl p-3 flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-looktop-orange shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-black">100% Secure Payments</p>
-                  <p className="text-[11px] text-stone-600">
-                    15-minute inventory reservation active while completing payment.
+                    <div className="flex justify-between text-looktop-orange font-semibold">
+                      <span>COD Advance (Pay Online Now)</span>
+                      <span>- ₹{codAdvanceAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-400 font-bold pt-1 border-t border-stone-800">
+                      <span>Remaining Payable at Delivery</span>
+                      <span>₹{codRemainingAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-amber-400 pl-7">
+                    Available on orders ₹{POLICIES.cashOnDelivery.minCartValue} and above.
                   </p>
-                </div>
-              </div>
+                )}
+              </button>
 
-              <div className="bg-[#FFF8F2] border border-orange-100 rounded-2xl p-3.5 flex items-center justify-between">
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-black">Payable Total</p>
-                  {codFee > 0 && (
-                    <p className="text-[11px] text-stone-500">
-                      Includes ₹{codFee} COD convenience fee
+              {/* COD Refund & Cancellation Policy Disclosure before payment */}
+              {selectedPayment === 'COD_ADVANCE' && (
+                <div className="bg-black/70 border border-stone-800 rounded-2xl p-3.5 text-[11px] text-stone-300 space-y-1.5">
+                  <p className="font-bold text-white">COD ₹100 Advance Policy</p>
+                  {codPolicy?.configured ? (
+                    <div className="space-y-1">
+                      <p>
+                        <strong>Advance Refundability:</strong>{' '}
+                        {codPolicy.advanceRefundable
+                          ? 'Refundable per conditions below.'
+                          : 'Conditional / non-refundable on customer refusal unless seller-cancelled.'}
+                      </p>
+                      {codPolicy.refundConditions && (
+                        <p>
+                          <strong>Refund Conditions:</strong> {codPolicy.refundConditions}
+                        </p>
+                      )}
+                      {codPolicy.customerCancellationPolicy && (
+                        <p>
+                          <strong>Cancellation:</strong> {codPolicy.customerCancellationPolicy}
+                        </p>
+                      )}
+                      {codPolicy.failedDeliveryHandling && (
+                        <p>
+                          <strong>Failed Delivery:</strong> {codPolicy.failedDeliveryHandling}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-stone-400">
+                      LookTop records every ₹100 COD advance in our verified payment ledger and
+                      deducts it directly from your delivery payable. Refund eligibility on
+                      cancellations or failed deliveries is governed by LookTop&apos;s published
+                      admin policy; advances are never silently forfeited. Contact{' '}
+                      <span className="text-looktop-orange">support@looktop.in</span> for queries.
                     </p>
                   )}
                 </div>
-                <span className="text-xl sm:text-2xl font-extrabold text-black">
-                  ₹{effectiveTotal.toLocaleString('en-IN')}
+              )}
+
+              <div className="bg-black/60 border border-stone-800 rounded-2xl p-3 flex items-center gap-3 text-xs text-stone-300">
+                <ShieldCheck className="w-5 h-5 text-looktop-orange shrink-0" />
+                <span>
+                  Payment confirmation happens only after server-side transaction verification.
                 </span>
               </div>
 
               <button
                 type="button"
                 disabled={submitting}
-                onClick={handlePaySecurely}
-                className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 disabled:opacity-60"
+                onClick={handleCreateOrderAndPayment}
+                data-testid="proceed-to-pay-btn"
+                className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-[0.99] disabled:opacity-60"
               >
-                <Lock className="w-4 h-4" />
                 <span>
                   {submitting
-                    ? 'Confirming Reservation...'
-                    : `Pay ₹${effectiveTotal.toLocaleString('en-IN')} Securely →`}
+                    ? 'Reserving Stock & Preparing Payment...'
+                    : selectedPayment === 'COD_ADVANCE'
+                    ? `Proceed to Pay ₹${codAdvanceAmount} COD Advance →`
+                    : `Proceed to Pay ₹${orderTotal.toLocaleString('en-IN')} →`}
                 </span>
               </button>
+            </div>
+          )}
+
+          {/* STEP 3: PAYMENT QR / BANK DETAILS + UTR SUBMISSION + VERIFICATION STATUS */}
+          {step === 'pay' && activeOrder && activePaymentRequest && (
+            <div className="space-y-5">
+              {/* Order & Status Header */}
+              <div className="bg-black/70 border border-stone-800 rounded-2xl p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">
+                      Order Reference
+                    </p>
+                    <p
+                      data-testid="checkout-order-number"
+                      className="text-base font-extrabold text-white font-mono"
+                    >
+                      {activeOrder.orderNumber}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      data-testid="checkout-order-status"
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                        isConfirmed
+                          ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                          : 'bg-amber-950/50 border-amber-700/60 text-amber-300'
+                      }`}
+                    >
+                      Order: {activeOrder.orderStatus}
+                    </span>
+                    <span
+                      data-testid="checkout-payment-status"
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                        activeOrder.paymentStatus === 'PAID' ||
+                        activeOrder.paymentStatus === 'PARTIALLY_PAID'
+                          ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                          : isUnderVerification
+                          ? 'bg-sky-950/60 border-sky-700 text-sky-300'
+                          : isRejected
+                          ? 'bg-red-950/60 border-red-700 text-red-300'
+                          : 'bg-stone-900 border-stone-700 text-stone-300'
+                      }`}
+                    >
+                      Payment: {activeOrder.paymentStatus}
+                    </span>
+                  </div>
+                </div>
+
+                {activeOrder.paymentMethod === 'COD_ADVANCE' && (
+                  <div className="pt-2 border-t border-stone-800 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <span className="text-stone-400 block">Order Total</span>
+                      <span className="font-bold text-white">
+                        ₹{activeOrder.totalAmountInr.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-stone-400 block">Pay Online Now</span>
+                      <span className="font-bold text-looktop-orange">
+                        ₹{activeOrder.codAdvanceRequiredInr.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-stone-400 block">Due at Delivery</span>
+                      <span className="font-bold text-emerald-400">
+                        ₹{activeOrder.codRemainingDueInr.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {!isConfirmed && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-stone-400 pt-1">
+                    <Clock className="w-3.5 h-3.5 text-looktop-orange shrink-0" />
+                    <span>
+                      Inventory reservation held until{' '}
+                      {new Date(activeOrder.reservationExpiresAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      IST
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Confirmed Order Summary */}
+              {isConfirmed && (
+                <div className="bg-emerald-950/35 border border-emerald-700/60 rounded-2xl p-4 space-y-2 text-xs">
+                  <p className="text-sm font-extrabold text-emerald-300">
+                    Order Confirmed!
+                  </p>
+                  {activeOrder.paymentMethod === 'COD_ADVANCE' ? (
+                    <p className="text-stone-200">
+                      Your ₹{activeOrder.codAdvancePaidInr} COD advance is verified. Remaining
+                      payable at delivery:{' '}
+                      <strong className="text-white">
+                        ₹{activeOrder.codRemainingDueInr.toLocaleString('en-IN')}
+                      </strong>
+                      .
+                    </p>
+                  ) : (
+                    <p className="text-stone-200">
+                      Your full payment of ₹{activeOrder.totalAmountInr.toLocaleString('en-IN')}{' '}
+                      is verified.
+                    </p>
+                  )}
+                  <Link
+                    href={`/order-success?orderId=${activeOrder.id}`}
+                    className="inline-flex items-center gap-1 font-bold text-looktop-orange hover:underline pt-1"
+                  >
+                    View Order Confirmation →
+                  </Link>
+                </div>
+              )}
+
+              {/* Under Verification Banner (Do not ask user to pay twice!) */}
+              {isUnderVerification && !isConfirmed && (
+                <div
+                  data-testid="payment-under-verification-banner"
+                  className="bg-sky-950/35 border border-sky-700/60 rounded-2xl p-4 space-y-2 text-xs"
+                >
+                  <p className="text-sm font-bold text-sky-300">
+                    Payment Submitted — Under Verification
+                  </p>
+                  <p className="text-stone-200 leading-relaxed">
+                    We received your transaction reference{' '}
+                    <strong className="font-mono text-white">
+                      {activePaymentRequest.submittedUtr}
+                    </strong>{' '}
+                    for{' '}
+                    <strong>
+                      ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
+                    </strong>
+                    . Please do not pay again. Your order will confirm once our bank/webhook
+                    verifies the credit.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRefreshStatus}
+                    disabled={refreshingStatus}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-black border border-stone-700 hover:border-looktop-orange text-xs font-bold text-white transition-colors"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${refreshingStatus ? 'animate-spin' : ''}`}
+                    />
+                    <span>Refresh Verification Status</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Rejection / Additional Info Notice */}
+              {isRejected && activePaymentRequest.rejectionReason && (
+                <div className="bg-red-950/40 border border-red-700 rounded-2xl p-3.5 text-xs text-red-200 space-y-1">
+                  <p className="font-bold">Previous Submission Rejected</p>
+                  <p>{activePaymentRequest.rejectionReason}</p>
+                </div>
+              )}
+
+              {activePaymentRequest.additionalInfoRequested && (
+                <div className="bg-amber-950/40 border border-amber-700 rounded-2xl p-3.5 text-xs text-amber-200 space-y-1">
+                  <p className="font-bold">Additional Information Requested by LookTop</p>
+                  <p>{activePaymentRequest.additionalInfoRequested}</p>
+                </div>
+              )}
+
+              {/* Payment Instructions & QR / Bank Details (shown while PENDING_PAYMENT or PAYMENT_FAILED) */}
+              {!isConfirmed && !isUnderVerification && (
+                <div className="space-y-4">
+                  {/* Exact Payable Amount Strip */}
+                  <div className="bg-black border border-stone-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] text-stone-400 block">
+                        Exact Amount to Pay
+                      </span>
+                      <span className="text-xl font-extrabold text-white">
+                        ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyValue('amount', String(activePaymentRequest.expectedAmountInr))
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-[#1a1a1e] hover:bg-looktop-orange border border-stone-700 text-xs font-bold text-white flex items-center gap-1.5 transition-colors"
+                    >
+                      {copiedKey === 'amount' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedKey === 'amount' ? 'Copied' : 'Copy Amount'}</span>
+                    </button>
+                  </div>
+
+                  {/* UPI QR & Details */}
+                  {(activeOrder.paymentMethod === 'UPI_FULL' ||
+                    activeOrder.paymentMethod === 'COD_ADVANCE') && (
+                    <div className="bg-black border border-stone-800 rounded-2xl p-4 space-y-4">
+                      <div className="flex flex-col sm:flex-row items-center gap-4">
+                        {activePaymentRequest.qrDataUrl || activePaymentRequest.staticQrUrl ? (
+                          <div className="bg-white p-2.5 rounded-2xl shrink-0">
+                            <img
+                              src={
+                                activePaymentRequest.qrDataUrl ||
+                                activePaymentRequest.staticQrUrl ||
+                                ''
+                              }
+                              alt={`UPI QR for ₹${activePaymentRequest.expectedAmountInr}`}
+                              className="w-44 h-44 object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <div className="w-44 h-44 rounded-2xl bg-[#141416] border border-dashed border-stone-700 flex flex-col items-center justify-center text-center p-3 text-xs text-stone-400 shrink-0">
+                            <QrCode className="w-8 h-8 text-looktop-orange mb-2" />
+                            <span>
+                              Set <code>LOOKTOP_UPI_VPA</code> in server env to render live UPI QR
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex-1 space-y-2.5 text-xs text-stone-300 w-full">
+                          <p className="text-sm font-bold text-white">
+                            Scan with GPay, PhonePe, Paytm, or BHIM
+                          </p>
+                          <p className="text-stone-400">
+                            1. Open any UPI app and scan the QR code or copy the UPI ID below.
+                            <br />
+                            2. Pay the exact amount{' '}
+                            <strong className="text-white">
+                              ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
+                            </strong>
+                            .
+                            <br />
+                            3. Enter your 12-digit UPI UTR / Reference number below.
+                          </p>
+
+                          {beneficiary?.upiVpa && (
+                            <div className="flex items-center justify-between gap-2 bg-[#141416] border border-stone-800 rounded-xl px-3 py-2">
+                              <span className="font-mono text-white truncate">
+                                {beneficiary.upiVpa}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => copyValue('upi', beneficiary.upiVpa!)}
+                                className="text-looktop-orange font-bold shrink-0 flex items-center gap-1"
+                              >
+                                {copiedKey === 'upi' ? (
+                                  <Check className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                <span>{copiedKey === 'upi' ? 'Copied' : 'Copy UPI ID'}</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {activePaymentRequest.upiUri && (
+                            <div className="space-y-1">
+                              <a
+                                href={activePaymentRequest.upiUri}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs font-bold transition-colors"
+                              >
+                                <span>Open UPI App</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                              <p className="text-[10px] text-stone-400">
+                                Note: For personal UPI accounts above ₹2,000, PSP apps cap
+                                gallery scans—please scan directly or pay via copied UPI ID.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bank Transfer (NEFT / IMPS) Details */}
+                  {activeOrder.paymentMethod === 'BANK_TRANSFER' && (
+                    <div className="bg-black border border-stone-800 rounded-2xl p-4 space-y-3 text-xs">
+                      <p className="text-sm font-bold text-white flex items-center gap-2">
+                        <Landmark className="w-4 h-4 text-looktop-orange" />
+                        <span>NEFT / IMPS Bank Transfer Details</span>
+                      </p>
+
+                      {beneficiary?.bankDetails ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {[
+                            {
+                              key: 'holder',
+                              label: 'Account Holder',
+                              val: beneficiary.bankDetails.accountHolder,
+                            },
+                            {
+                              key: 'bank',
+                              label: 'Bank Name',
+                              val: beneficiary.bankDetails.bankName,
+                            },
+                            {
+                              key: 'acc',
+                              label: 'Account Number',
+                              val: beneficiary.bankDetails.accountNumber,
+                            },
+                            {
+                              key: 'ifsc',
+                              label: 'IFSC Code',
+                              val: beneficiary.bankDetails.ifsc,
+                            },
+                          ].map((field) => (
+                            <div
+                              key={field.key}
+                              className="bg-[#141416] border border-stone-800 rounded-xl p-2.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-[10px] text-stone-400 block">
+                                  {field.label}
+                                </span>
+                                <span className="font-mono font-bold text-white truncate block">
+                                  {field.val}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => copyValue(field.key, field.val)}
+                                className="text-looktop-orange font-bold text-[11px] shrink-0"
+                              >
+                                {copiedKey === field.key ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="bg-[#141416] border border-dashed border-stone-700 rounded-xl p-3 text-stone-400">
+                          Bank beneficiary details are not yet configured in environment
+                          variables (<code>LOOKTOP_BANK_ACCOUNT_HOLDER</code>,{' '}
+                          <code>LOOKTOP_BANK_NAME</code>,{' '}
+                          <code>LOOKTOP_BANK_ACCOUNT_NUMBER</code>,{' '}
+                          <code>LOOKTOP_BANK_IFSC</code>).
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* UTR & Screenshot Proof Submission Form */}
+                  <form
+                    onSubmit={handleSubmitUtr}
+                    className="bg-black border border-stone-800 rounded-2xl p-4 space-y-3"
+                  >
+                    <p className="text-xs sm:text-sm font-bold text-white">
+                      Submit Transaction Reference (UTR) for Verification
+                    </p>
+                    <input
+                      type="text"
+                      required
+                      value={utrInput}
+                      onChange={(e) =>
+                        setUtrInput(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())
+                      }
+                      placeholder="Enter 12-digit UTR / IMPS / UPI Reference"
+                      aria-label="UTR or transaction reference number"
+                      className="w-full bg-[#141416] border border-stone-700 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:text-stone-500 focus:outline-none"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#141416] border border-stone-700 hover:border-looktop-orange text-xs text-stone-200 cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-looktop-orange" />
+                        <span>
+                          {screenshotName
+                            ? `Attached: ${screenshotName}`
+                            : 'Attach Payment Screenshot (Optional)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleScreenshotChange}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <button
+                        type="submit"
+                        disabled={submitting || !utrInput.trim()}
+                        data-testid="submit-utr-btn"
+                        className="px-5 py-2.5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs sm:text-sm font-bold transition-colors disabled:opacity-50"
+                      >
+                        {submitting ? 'Submitting...' : 'Submit UTR for Verification'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Support Contact */}
+              <div className="flex items-center justify-between text-xs text-stone-400 pt-2 border-t border-stone-800">
+                <span>Need payment assistance?</span>
+                <a
+                  href={`mailto:support@looktop.in?subject=${encodeURIComponent(
+                    `Payment Help — Order ${activeOrder.orderNumber}`
+                  )}`}
+                  className="inline-flex items-center gap-1.5 text-looktop-orange hover:underline font-semibold"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>support@looktop.in</span>
+                </a>
+              </div>
             </div>
           )}
         </div>
