@@ -14,6 +14,20 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
 
   const pin = postal_code.trim();
 
+  // Army/Field Post Office (APO/FPO) PIN prefixes (90-99) are not serviceable by commercial 3PL couriers
+  const isApoFpo = /^9[0-9]/.test(pin);
+  if (isApoFpo) {
+    return res.status(200).json({
+      postal_code: pin,
+      serviceable: false,
+      cod_available: false,
+      standard_delivery_days: null,
+      express_delivery_days: null,
+      cutoff_time: '14:00 IST',
+      message: 'Delivery is currently unavailable for APO/FPO or restricted postal codes.',
+    });
+  }
+
   // Basic Tier classification heuristic for demonstration & testing
   // In Phase 6, this calls Shiprocket API adapter
   const isMetro = ['11', '40', '56', '60', '70', '50'].some((prefix) => pin.startsWith(prefix));

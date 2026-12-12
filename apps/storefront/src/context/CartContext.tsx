@@ -30,52 +30,19 @@ interface CartContextType {
   codFee: number;
   setIsCartOpen: (open: boolean) => void;
   setIsCodSelected: (cod: boolean) => void;
-  addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void;
-  updateQuantity: (id: string, quantity: number) => void;
-  removeItem: (id: string) => void;
+  addItem: (
+    item: Omit<CartItem, 'quantity'>,
+    quantity?: number,
+    options?: { openDrawer?: boolean }
+  ) => void;
+  updateQuantity: (id: string, quantity: number, variantId?: string) => void;
+  removeItem: (id: string, variantId?: string) => void;
   clearCart: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const INITIAL_CART_ITEMS: CartItem[] = [
-  {
-    id: 'cart-1',
-    variantId: 'var-fossil-silver',
-    title: 'Fossil Chronograph Watch',
-    variantTitle: 'Silver Black',
-    handle: 'fossil-chronograph-mens-watch',
-    category: 'watches',
-    price: 12999,
-    originalPrice: 16999,
-    image: '/images/extracted/cart-item-watch.png',
-    quantity: 1,
-  },
-  {
-    id: 'cart-2',
-    variantId: 'var-rayban-black',
-    title: 'Ray-Ban Wayfarer',
-    variantTitle: 'Black',
-    handle: 'rayban-wayfarer-classic',
-    category: 'sunglasses',
-    price: 5499,
-    originalPrice: 6999,
-    image: '/images/extracted/cart-item-sunglasses.png',
-    quantity: 1,
-  },
-  {
-    id: 'cart-3',
-    variantId: 'var-hoodie-l',
-    title: 'Classic Hoodie',
-    variantTitle: 'Black • L',
-    handle: 'classic-heavyweight-hoodie-black',
-    category: 'hoodies',
-    price: 1999,
-    originalPrice: 2499,
-    image: '/images/extracted/cart-item-hoodie.png',
-    quantity: 1,
-  },
-];
+const INITIAL_CART_ITEMS: CartItem[] = [];
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [items, setItems] = useState<CartItem[]>(INITIAL_CART_ITEMS);
@@ -89,7 +56,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const saved = localStorage.getItem('looktop_cart');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           setItems(parsed);
         }
       }
@@ -110,7 +77,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [items, hasHydrated]);
 
-  const addItem = (newItem: Omit<CartItem, 'quantity'>, quantity = 1) => {
+  const addItem = (
+    newItem: Omit<CartItem, 'quantity'>,
+    quantity = 1,
+    options: { openDrawer?: boolean } = {}
+  ) => {
+    const { openDrawer = true } = options;
     setItems((prev) => {
       const existing = prev.find((i) => i.id === newItem.id && i.variantId === newItem.variantId);
       if (existing) {
@@ -122,19 +94,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       return [...prev, { ...newItem, quantity }];
     });
-    setIsCartOpen(true);
+    if (openDrawer) {
+      setIsCartOpen(true);
+    }
   };
 
-  const updateQuantity = (id: string, quantity: number) => {
+  const updateQuantity = (id: string, quantity: number, variantId?: string) => {
     if (quantity <= 0) {
-      removeItem(id);
+      removeItem(id, variantId);
       return;
     }
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)));
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === id && (!variantId || i.variantId === variantId) ? { ...i, quantity } : i
+      )
+    );
   };
 
-  const removeItem = (id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
+  const removeItem = (id: string, variantId?: string) => {
+    setItems((prev) =>
+      prev.filter((i) => !(i.id === id && (!variantId || i.variantId === variantId)))
+    );
   };
 
   const clearCart = () => {

@@ -59,9 +59,11 @@ export default function MobileBottomNav() {
         >
           <div className="relative">
             <ShoppingBag className="w-5 h-5 mb-0.5" strokeWidth={isCartActive ? 2.4 : 1.8} />
-            <span className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-              {itemCount > 0 ? itemCount : 2}
-            </span>
+            {itemCount > 0 && (
+              <span className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                {itemCount}
+              </span>
+            )}
           </div>
           <span className="text-[10px] tracking-tight">Cart</span>
           {isCartActive && (

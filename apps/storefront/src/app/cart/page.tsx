@@ -1,243 +1,244 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { POLICIES } from '@looktop/config';
+import { useCart } from '@/context/CartContext';
+import { computeDiscountPercent } from '@/lib/catalog';
 import {
-  Heart,
   Trash2,
   Plus,
   Minus,
-  Ticket,
-  ChevronRight,
   Info,
+  ShoppingBag,
+  ArrowRight,
+  Truck,
 } from 'lucide-react';
 
 export default function CartPage() {
-  const router = useRouter();
+  const {
+    items,
+    itemCount,
+    subtotal,
+    shippingFee,
+    amountNeededForFreeShipping,
+    total,
+    updateQuantity,
+    removeItem,
+  } = useCart();
 
-  const [cartItems, setCartItems] = useState([
-    {
-      id: 'item-1',
-      title: 'Fossil Chronograph Watch',
-      subtitle: 'Silver Black',
-      price: 12999,
-      originalPrice: 16999,
-      discount: '23% OFF',
-      quantity: 1,
-      image: '/images/extracted/cart-item-watch.png',
-    },
-    {
-      id: 'item-2',
-      title: 'Ray-Ban Wayfarer',
-      subtitle: 'Black',
-      price: 5499,
-      originalPrice: 6999,
-      discount: '21% OFF',
-      quantity: 1,
-      image: '/images/extracted/cart-item-sunglasses.png',
-    },
-    {
-      id: 'item-3',
-      title: 'Classic Hoodie',
-      subtitle: 'Black • L',
-      price: 1999,
-      originalPrice: 2499,
-      discount: '20% OFF',
-      quantity: 1,
-      image: '/images/extracted/cart-item-hoodie.png',
-    },
-  ]);
-
-  const updateQuantity = (id: string, delta: number) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.id === id) {
-            const nextQty = item.quantity + delta;
-            return nextQty > 0 ? { ...item, quantity: nextQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as typeof cartItems
-    );
-  };
-
-  const removeItem = (id: string) => {
-    setCartItems((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const totalItemsCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
-  const rawTotal = cartItems.reduce((acc, item) => acc + item.originalPrice * item.quantity, 0);
-  const currentTotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const discount = 4000;
-  const couponDiscount = 500;
-  const finalPayable = 15997; // exact match to reference mockup
-  const savings = 4500;
+  const mrpTotal = items.reduce(
+    (acc, item) => acc + (item.originalPrice ?? item.price) * item.quantity,
+    0
+  );
+  const productSavings = Math.max(0, mrpTotal - subtotal);
 
   return (
-    <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-2xl mx-auto px-3 sm:px-6 space-y-4">
-      
-      {/* Page Title & Move to Wishlist */}
-      <div className="pt-2 sm:pt-4 flex items-center justify-between">
+    <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-3xl mx-auto px-3 sm:px-6 space-y-5">
+      {/* Page Title */}
+      <div className="pt-4 sm:pt-6 flex items-center justify-between">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-          Your Cart ({totalItemsCount} Items)
+          Your Cart ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
         </h1>
-        <button
-          type="button"
-          className="flex items-center gap-1.5 border border-stone-700 hover:border-looktop-orange text-xs text-stone-200 px-3.5 py-1.5 rounded-full transition-colors"
+        <Link
+          href="/collections"
+          className="text-xs sm:text-sm font-semibold text-looktop-orange hover:underline"
         >
-          <Heart className="w-3.5 h-3.5 text-stone-300" />
-          <span>Move to Wishlist</span>
-        </button>
+          Continue Shopping
+        </Link>
       </div>
 
-      {/* White Sheet Container (Matching cart.jpeg) */}
-      <div className="bg-white rounded-3xl p-4 sm:p-6 text-black space-y-5 shadow-2xl">
-        
-        {/* 3 Cart Items */}
-        <div className="space-y-4 divide-y divide-stone-100">
-          {cartItems.map((item) => (
-            <div key={item.id} className="pt-4 first:pt-0 flex items-center justify-between gap-3">
-              {/* Product Thumbnail */}
-              <div className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-stone-50 border border-stone-200 shrink-0">
-                <Image
-                  src={item.image}
-                  alt={item.title}
-                  fill
-                  className="object-contain p-1"
-                  sizes="80px"
-                />
-              </div>
-
-              {/* Product Info */}
-              <div className="flex-1 min-w-0 space-y-1">
-                <h2 className="text-xs sm:text-sm font-bold text-black truncate">
-                  {item.title}
-                </h2>
-                <p className="text-[11px] sm:text-xs text-stone-500 font-medium">
-                  {item.subtitle}
-                </p>
-
-                {/* Price Row */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs sm:text-sm font-extrabold text-black">
-                    ₹{item.price.toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-[10px] sm:text-xs text-stone-400 line-through">
-                    ₹{item.originalPrice.toLocaleString('en-IN')}
-                  </span>
-                  <span className="bg-[#FFF0E6] text-looktop-orange text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded">
-                    {item.discount}
-                  </span>
-                </div>
-
-                {/* Quantity Stepper */}
-                <div className="inline-flex items-center border border-stone-300 rounded-full bg-white px-2 py-0.5 mt-1 space-x-2.5">
-                  <button
-                    type="button"
-                    onClick={() => updateQuantity(item.id, -1)}
-                    className="text-stone-500 hover:text-black p-0.5"
-                    aria-label="Decrease quantity"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-                  <span className="text-xs font-bold text-black min-w-[12px] text-center">
-                    {item.quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => updateQuantity(item.id, 1)}
-                    className="text-stone-500 hover:text-black p-0.5"
-                    aria-label="Increase quantity"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Trash Action */}
-              <button
-                type="button"
-                onClick={() => removeItem(item.id)}
-                className="p-2 text-stone-400 hover:text-red-500 transition-colors"
-                aria-label="Remove item"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* Apply Coupon Card */}
-        <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer hover:border-looktop-orange transition-colors">
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-orange-100/60 border border-orange-200 flex items-center justify-center text-looktop-orange">
-              <Ticket className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-black">Apply Coupon</p>
-              <p className="text-[11px] text-stone-500">Get extra discounts on your order</p>
-            </div>
+      {items.length === 0 ? (
+        <div className="bg-[#141416] border border-stone-800 rounded-3xl p-8 sm:p-12 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-full bg-looktop-orange/10 border border-looktop-orange/30 flex items-center justify-center text-looktop-orange">
+            <ShoppingBag className="w-7 h-7" />
           </div>
-          <ChevronRight className="w-4 h-4 text-stone-400" />
-        </div>
-
-        {/* Price Details */}
-        <div className="space-y-2.5 pt-2">
-          <h3 className="text-xs sm:text-sm font-bold text-black tracking-tight">
-            Price Details
-          </h3>
-
-          <div className="space-y-2 text-xs sm:text-sm">
-            <div className="flex justify-between text-stone-700">
-              <span>Item Total (3 Items)</span>
-              <span className="font-bold text-black">₹20,497</span>
-            </div>
-
-            <div className="flex justify-between text-emerald-600 font-medium">
-              <span>Discount</span>
-              <span>- ₹4,000</span>
-            </div>
-
-            <div className="flex justify-between text-emerald-600 font-medium">
-              <span>Coupon Discount</span>
-              <span>- ₹500</span>
-            </div>
-
-            <div className="flex justify-between text-stone-700">
-              <span className="inline-flex items-center gap-1">
-                Delivery Charges <Info className="w-3 h-3 text-stone-400" />
-              </span>
-              <span className="text-emerald-600 font-semibold">Free</span>
-            </div>
-          </div>
-
-          {/* Total Amount Box with Savings */}
-          <div className="bg-[#FFF8F2] border border-orange-100 rounded-2xl p-3.5 flex items-center justify-between mt-3">
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-black">Total Amount</p>
-              <p className="text-[11px] text-stone-500">You Save ₹4,500 on this order</p>
-            </div>
-            <span className="text-xl sm:text-2xl font-extrabold text-black">
-              ₹15,997
-            </span>
-          </div>
-        </div>
-
-        {/* Proceed to Checkout CTA */}
-        <div className="pt-2">
+          <h2 className="text-lg sm:text-xl font-bold text-white">Your shopping bag is empty</h2>
+          <p className="text-xs sm:text-sm text-stone-400 max-w-md mx-auto">
+            Explore LookTop&apos;s curated watches, sunglasses, bags &amp; purses, hoodies, belts,
+            and insulated bottles.
+          </p>
           <Link
-            href="/checkout"
-            className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98"
+            href="/collections"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs sm:text-sm font-bold transition-colors"
           >
-            <span>Proceed to Checkout →</span>
+            <span>Explore Collections</span>
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
+      ) : (
+        <div className="bg-white rounded-3xl p-4 sm:p-6 text-black space-y-5 shadow-2xl">
+          {/* Free Shipping Progress Banner */}
+          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3 flex items-center gap-2.5 text-xs">
+            <Truck className="w-4 h-4 text-looktop-orange shrink-0" />
+            {amountNeededForFreeShipping > 0 ? (
+              <span className="text-stone-700">
+                Add{' '}
+                <strong className="text-black">
+                  ₹{amountNeededForFreeShipping.toLocaleString('en-IN')}
+                </strong>{' '}
+                more for Free India-wide Shipping (orders ≥ ₹
+                {POLICIES.shipping.freeShippingThreshold}).
+              </span>
+            ) : (
+              <span className="text-emerald-700 font-semibold">
+                Your order qualifies for complimentary India-wide Express Shipping.
+              </span>
+            )}
+          </div>
 
-      </div>
+          {/* Cart Items */}
+          <div className="space-y-4 divide-y divide-stone-100">
+            {items.map((item) => {
+              const discountPercent = computeDiscountPercent(item.price, item.originalPrice);
 
+              return (
+                <div
+                  key={`${item.id}-${item.variantId}`}
+                  className="pt-4 first:pt-0 flex items-center justify-between gap-3"
+                >
+                  <Link
+                    href={`/products/${item.handle}`}
+                    className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-stone-50 border border-stone-200 shrink-0"
+                  >
+                    <Image
+                      src={item.image}
+                      alt={item.title}
+                      fill
+                      className="object-cover"
+                      sizes="80px"
+                    />
+                  </Link>
+
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <Link
+                      href={`/products/${item.handle}`}
+                      className="block text-xs sm:text-sm font-bold text-black hover:text-looktop-orange truncate"
+                    >
+                      {item.title}
+                    </Link>
+                    {item.variantTitle && (
+                      <p className="text-[11px] sm:text-xs text-stone-500 font-medium truncate">
+                        {item.variantTitle}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs sm:text-sm font-extrabold text-black">
+                        ₹{item.price.toLocaleString('en-IN')}
+                      </span>
+                      {item.originalPrice && item.originalPrice > item.price && (
+                        <span className="text-[10px] sm:text-xs text-stone-400 line-through">
+                          ₹{item.originalPrice.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                      {discountPercent > 0 && (
+                        <span className="bg-[#FFF0E6] text-looktop-orange text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded">
+                          {discountPercent}% OFF
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="inline-flex items-center border border-stone-300 rounded-full bg-white px-2 py-0.5 mt-1 space-x-2.5">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.id, item.quantity - 1, item.variantId)}
+                        className="text-stone-500 hover:text-black p-1"
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="text-xs font-bold text-black min-w-[12px] text-center">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.id, item.quantity + 1, item.variantId)}
+                        className="text-stone-500 hover:text-black p-1"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.id, item.variantId)}
+                    className="p-2 text-stone-400 hover:text-red-500 transition-colors"
+                    aria-label={`Remove ${item.title}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Price Details */}
+          <div className="space-y-2.5 pt-2 border-t border-stone-100">
+            <h2 className="text-xs sm:text-sm font-bold text-black tracking-tight">
+              Price Details
+            </h2>
+
+            <div className="space-y-2 text-xs sm:text-sm">
+              <div className="flex justify-between text-stone-700">
+                <span>
+                  MRP Total ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
+                </span>
+                <span className="font-bold text-black">
+                  ₹{mrpTotal.toLocaleString('en-IN')}
+                </span>
+              </div>
+
+              {productSavings > 0 && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Product Discount</span>
+                  <span>- ₹{productSavings.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between text-stone-700">
+                <span className="inline-flex items-center gap-1">
+                  Delivery Charges <Info className="w-3 h-3 text-stone-400" />
+                </span>
+                <span
+                  className={
+                    shippingFee === 0 ? 'text-emerald-600 font-semibold' : 'font-semibold text-black'
+                  }
+                >
+                  {shippingFee === 0 ? 'Free' : `₹${shippingFee}`}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-[#FFF8F2] border border-orange-100 rounded-2xl p-3.5 flex items-center justify-between mt-3">
+              <div>
+                <p className="text-xs sm:text-sm font-bold text-black">Total Amount</p>
+                {productSavings > 0 && (
+                  <p className="text-[11px] text-stone-500">
+                    You save ₹{productSavings.toLocaleString('en-IN')} on this order
+                  </p>
+                )}
+              </div>
+              <span className="text-xl sm:text-2xl font-extrabold text-black">
+                ₹{total.toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
+          {/* Proceed to Checkout CTA */}
+          <div className="pt-2">
+            <Link
+              href="/checkout"
+              className="w-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold py-3.5 px-6 rounded-full text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98"
+            >
+              <span>Proceed to Checkout →</span>
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

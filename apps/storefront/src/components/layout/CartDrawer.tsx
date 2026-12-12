@@ -127,7 +127,7 @@ export default function CartDrawer() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => removeItem(item.id)}
+                          onClick={() => removeItem(item.id, item.variantId)}
                           className="text-looktop-slate hover:text-red-600 transition-colors p-1"
                           aria-label="Remove item"
                         >
@@ -149,7 +149,7 @@ export default function CartDrawer() {
                       <div className="flex items-center border border-looktop-stone rounded bg-looktop-white">
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.id, item.quantity - 1, item.variantId)}
                           className="p-1.5 text-looktop-black hover:bg-looktop-ivory transition-colors min-h-[32px] min-w-[32px] flex items-center justify-center"
                           aria-label="Decrease quantity"
                         >
@@ -160,7 +160,7 @@ export default function CartDrawer() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.id, item.quantity + 1, item.variantId)}
                           className="p-1.5 text-looktop-black hover:bg-looktop-ivory transition-colors min-h-[32px] min-w-[32px] flex items-center justify-center"
                           aria-label="Increase quantity"
                         >

@@ -37,9 +37,9 @@ export default function Header() {
 
       {/* Main Header (Exact Brand Logo & Layout from Master Design) */}
       <header className="sticky top-0 z-40 bg-black/95 backdrop-blur-md border-b border-[#1f1f23] transition-all duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-4">
           {/* Mobile & Tablet Menu Button (Removed cleanly from desktop >=1024px) */}
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center lg:hidden shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -51,9 +51,9 @@ export default function Header() {
           </div>
 
           {/* LEFT (Desktop) / CENTER (Mobile): Official Brand Logo */}
-          <div className="flex-1 flex justify-center lg:justify-start lg:flex-none">
+          <div className="flex-1 min-w-0 flex justify-center lg:justify-start lg:flex-none">
             <Link href="/" className="inline-flex items-center group py-1 shrink-0">
-              <div className="relative h-7 sm:h-9 w-36 sm:w-44 lg:w-40 xl:w-44 flex items-center">
+              <div className="relative h-7 sm:h-9 w-28 min-[360px]:w-36 sm:w-44 lg:w-40 xl:w-44 flex items-center">
                 <Image
                   src="/images/logo/looktop-header-dark.png"
                   alt="LookTop Official Logo"
@@ -126,9 +126,11 @@ export default function Header() {
             >
               <div className="relative">
                 <ShoppingBag className="w-5 h-5" strokeWidth={1.8} />
-                <span className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-                  {itemCount > 0 ? itemCount : 2}
-                </span>
+                {itemCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                    {itemCount}
+                  </span>
+                )}
               </div>
             </Link>
           </div>
