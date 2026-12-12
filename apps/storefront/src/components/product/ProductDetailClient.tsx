@@ -294,7 +294,7 @@ export default function ProductDetailClient({
 
   return (
     <div className="min-h-screen bg-black text-white pb-36 md:pb-16">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-6 sm:space-y-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 space-y-5 sm:space-y-6">
         {/* Breadcrumb Navigation */}
         <nav
           aria-label="Breadcrumb"
@@ -318,10 +318,10 @@ export default function ProductDetailClient({
           <span className="text-stone-200 font-medium truncate">{product.title}</span>
         </nav>
 
-        {/* Main 2-Column Product Fold (Desktop: 58/42 sticky gallery + info; Mobile: Stacked) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 xl:gap-12 items-start">
+        {/* Main 2-Column Product Fold (Desktop: 54/46 sticky gallery + info; Mobile: Stacked) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-5 lg:gap-8 xl:gap-10 items-start">
           {/* LEFT COLUMN: Sticky Image Gallery */}
-          <div className="lg:col-span-7 lg:sticky lg:top-20">
+          <div className="lg:sticky lg:top-20">
             <ProductGallery
               images={galleryImages}
               title={product.title}
@@ -331,7 +331,7 @@ export default function ProductDetailClient({
           </div>
 
           {/* RIGHT COLUMN: Product Information, Variants, Purchase & Policies */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="space-y-3.5 sm:space-y-4">
             {/* Eyebrow, Wishlist & Share */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -377,8 +377,8 @@ export default function ProductDetailClient({
             </div>
 
             {/* Product H1 Title */}
-            <div className="space-y-2">
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+            <div className="space-y-1.5">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
                 {product.title}
               </h1>
 
@@ -416,27 +416,27 @@ export default function ProductDetailClient({
             </div>
 
             {/* Price & Discount Block */}
-            <div className="bg-[#141416] border border-stone-800/80 rounded-2xl p-4 space-y-1.5">
-              <div className="flex items-baseline gap-3 flex-wrap">
+            <div className="bg-[#141416] border border-stone-800/80 rounded-2xl p-3 sm:p-3.5 space-y-1">
+              <div className="flex items-baseline gap-2.5 flex-wrap">
                 <span
                   data-testid="product-current-price"
-                  className="font-price text-2xl sm:text-3xl font-extrabold text-white"
+                  className="font-price text-2xl sm:text-[26px] font-extrabold text-white"
                 >
                   ₹{activePrice.toLocaleString('en-IN')}
                 </span>
                 {activeOriginalPrice > activePrice && (
-                  <span className="font-price text-sm sm:text-base text-stone-500 line-through">
+                  <span className="font-price text-sm text-stone-500 line-through">
                     ₹{activeOriginalPrice.toLocaleString('en-IN')}
                   </span>
                 )}
                 {discountPercent > 0 && (
-                  <span className="bg-looktop-orange/15 border border-looktop-orange/40 text-looktop-orange text-xs font-bold px-2.5 py-0.5 rounded-full">
+                  <span className="bg-looktop-orange/15 border border-looktop-orange/40 text-looktop-orange text-[11px] font-bold px-2.5 py-0.5 rounded-full">
                     {discountPercent}% OFF • Save ₹{savingsAmount.toLocaleString('en-IN')}
                   </span>
                 )}
               </div>
 
-              <p className="text-[11px] sm:text-xs text-stone-400">
+              <p className="text-[11px] text-stone-400">
                 {POLICIES.tax.pricesInclusiveOfGST
                   ? 'MRP inclusive of all taxes (GST invoice provided).'
                   : 'Applicable GST calculated at checkout.'}{' '}
@@ -454,19 +454,19 @@ export default function ProductDetailClient({
 
             {/* Category-Specific Dynamic Variant Selectors */}
             {optionGroups.length > 0 && (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 {optionGroups.map((group) => {
                   const selectedVal = activeVariant.attributes?.[group.key];
                   return (
-                    <div key={group.key} className="space-y-2">
-                      <div className="flex items-center justify-between text-xs sm:text-sm">
-                        <span className="font-semibold text-stone-200">
+                    <div key={group.key} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-stone-300">
                           {group.label}:{' '}
                           <span className="text-white font-bold">{selectedVal}</span>
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {group.values.map((val) => {
                           const isSelected = selectedVal === val;
                           const matchingVariant = variants.find(
@@ -482,7 +482,7 @@ export default function ProductDetailClient({
                               type="button"
                               onClick={() => handleSelectOption(group.key, val)}
                               aria-pressed={isSelected}
-                              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all min-h-[44px] flex items-center gap-1.5 ${
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all min-h-[44px] md:min-h-[36px] flex items-center gap-1.5 ${
                                 isSelected
                                   ? 'bg-looktop-orange border-looktop-orange text-white shadow-md'
                                   : isOptionOutOfStock
@@ -502,9 +502,9 @@ export default function ProductDetailClient({
             )}
 
             {/* Quantity Selector & SKU */}
-            <div className="flex items-center justify-between gap-4 pt-1">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-300 block">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <label className="text-xs font-semibold text-stone-300">
                   Quantity
                 </label>
                 <div className="inline-flex items-center bg-[#141416] border border-stone-800 rounded-xl overflow-hidden">
@@ -512,14 +512,14 @@ export default function ProductDetailClient({
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     disabled={quantity <= 1 || isOutOfStock}
-                    className="w-11 h-11 flex items-center justify-center text-white hover:bg-[#1f1f24] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="w-10 h-10 flex items-center justify-center text-white hover:bg-[#1f1f24] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     aria-label="Decrease quantity"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
                   <span
                     data-testid="product-quantity-value"
-                    className="w-11 text-center text-sm font-bold text-white select-none"
+                    className="w-10 text-center text-sm font-bold text-white select-none"
                   >
                     {quantity}
                   </span>
@@ -527,7 +527,7 @@ export default function ProductDetailClient({
                     type="button"
                     onClick={() => setQuantity((q) => Math.min(availableStock, q + 1))}
                     disabled={quantity >= availableStock || isOutOfStock}
-                    className="w-11 h-11 flex items-center justify-center text-white hover:bg-[#1f1f24] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="w-10 h-10 flex items-center justify-center text-white hover:bg-[#1f1f24] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     aria-label="Increase quantity"
                   >
                     <Plus className="w-4 h-4" />
@@ -577,12 +577,12 @@ export default function ProductDetailClient({
             )}
 
             {/* Primary Purchase Buttons */}
-            <div ref={primaryCtaRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div ref={primaryCtaRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => validateAndProcessPurchase('cart')}
                 disabled={isOutOfStock || submittingMode !== null}
-                className="w-full min-h-[48px] py-3.5 px-5 rounded-full bg-[#141416] hover:bg-[#1f1f24] border border-stone-700 hover:border-white text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full min-h-[44px] py-3 px-5 rounded-full bg-[#141416] hover:bg-[#1f1f24] border border-stone-700 hover:border-white text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>{submittingMode === 'cart' ? 'Validating...' : 'Add to Cart'}</span>
@@ -592,7 +592,7 @@ export default function ProductDetailClient({
                 type="button"
                 onClick={() => validateAndProcessPurchase('buy_now')}
                 disabled={isOutOfStock || submittingMode !== null}
-                className="w-full min-h-[48px] py-3.5 px-5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-looktop-orange/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full min-h-[44px] py-3 px-5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-looktop-orange/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Zap className="w-4 h-4 fill-white" />
                 <span>{submittingMode === 'buy_now' ? 'Reserving...' : 'Buy It Now'}</span>

@@ -104,7 +104,7 @@ export default function ProductGallery({
     <div className="space-y-3 sm:space-y-4">
       {/* Main Product Image Frame */}
       <div
-        className={`relative rounded-2xl sm:rounded-3xl overflow-hidden bg-[#0D0D10] border border-stone-800/90 shadow-2xl aspect-square sm:aspect-[4/5] w-full group select-none ${
+        className={`relative rounded-2xl sm:rounded-3xl overflow-hidden bg-[#0D0D10] border border-stone-800/90 shadow-2xl aspect-square lg:aspect-auto lg:h-[clamp(340px,calc(100vh-250px),500px)] w-full group select-none ${
           isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
         }`}
         onTouchStart={handleTouchStart}
@@ -248,7 +248,7 @@ export default function ProductGallery({
                   setActiveIndex(idx);
                   setIsZoomed(false);
                 }}
-                className={`icon-btn relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden border-2 bg-[#141416] transition-all ${
+                className={`icon-btn relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden border-2 bg-[#141416] transition-all ${
                   isSelected
                     ? 'border-looktop-orange ring-2 ring-looktop-orange/40'
                     : 'border-stone-800 hover:border-stone-600 opacity-75 hover:opacity-100'
