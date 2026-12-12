@@ -57,6 +57,8 @@ export interface LookTopOrder {
   codCollectedAtDeliveryInr: number;
   advanceRefundDueInr: number;
   advanceRefundedInr: number;
+  courierPartner?: string | null;
+  trackingNumber?: string | null;
   reservationExpiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -1599,4 +1601,86 @@ export function verifyWebhookSignature(rawBody: string, signatureHeader: string 
   const a = Buffer.from(expected, 'utf8');
   const b = Buffer.from(provided, 'utf8');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export async function getActiveReservedStockSummary(): Promise<Record<string, number>> {
+  return await withStoreLock(async (store) => {
+    const map = getActiveReservedStockByVariant(store);
+    return Object.fromEntries(map.entries());
+  });
+}
+
+export async function updateOrderFulfilmentStatus(input: {
+  orderId: string;
+  nextStatus: OrderStatus;
+  courierPartner?: string;
+  trackingNumber?: string;
+  note?: string;
+  actorId: string;
+  actorRole: string;
+}): Promise<
+  | { ok: true; order: LookTopOrder }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  return await withStoreLock(async (store) => {
+    const order = store.orders.find(
+      (o) => o.id === input.orderId || o.orderNumber === input.orderId
+    );
+    if (!order) {
+      return {
+        ok: false,
+        status: 404,
+        code: 'ORDER_NOT_FOUND',
+        message: 'Order not found.',
+      };
+    }
+
+    if (order.orderStatus === 'CANCELLED' || order.orderStatus === 'RETURNED') {
+      return {
+        ok: false,
+        status: 409,
+        code: 'ORDER_CLOSED',
+        message: `Cannot move a ${order.orderStatus} order into fulfilment.`,
+      };
+    }
+
+    if (
+      order.paymentStatus !== 'PAID' &&
+      order.paymentStatus !== 'PARTIALLY_PAID'
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'PAYMENT_NOT_VERIFIED',
+        message:
+          'Verify the full payment or ₹100 COD advance before processing/dispatching this order.',
+      };
+    }
+
+    const prevStatus = order.orderStatus;
+    order.orderStatus = input.nextStatus;
+    if (input.courierPartner?.trim()) {
+      order.courierPartner = input.courierPartner.trim();
+    }
+    if (input.trackingNumber?.trim()) {
+      order.trackingNumber = input.trackingNumber.trim();
+    }
+    order.updatedAt = new Date().toISOString();
+
+    store.auditEvents.unshift({
+      id: crypto.randomUUID(),
+      orderId: order.id,
+      paymentRequestId: null,
+      staffId: input.actorId,
+      staffRole: input.actorRole,
+      action: 'ORDER_FULFILMENT_UPDATED',
+      previousStatus: prevStatus,
+      newStatus: order.orderStatus,
+      transactionReference: order.trackingNumber ?? null,
+      reason: input.note?.trim() || `Moved order to ${order.orderStatus}`,
+      occurredAt: order.updatedAt,
+    });
+
+    return { ok: true, order };
+  });
 }

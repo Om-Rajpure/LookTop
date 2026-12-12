@@ -16,6 +16,8 @@ import {
 import PaymentManagementPanel from '@/components/dashboard/PaymentManagementPanel';
 import ProductManagementPanel from '@/components/admin/ProductManagementPanel';
 import StoreManagementPanel from '@/components/admin/StoreManagementPanel';
+import OrdersManagementPanel from '@/components/admin/OrdersManagementPanel';
+import InventoryManagementPanel from '@/components/admin/InventoryManagementPanel';
 import {
   AuditLogsPanel,
   RoleAccessMatrixPanel,
@@ -375,8 +377,7 @@ export default function AdminWorkspace({
     </div>
   );
 
-  const isPaymentsRoute =
-    activeNavId.startsWith('payments-') && activeNavId !== 'payments-reconciliation';
+  const isPaymentsRoute = activeNavId.startsWith('payments-');
 
   return (
     <div className="min-h-screen bg-black text-white flex">
@@ -842,12 +843,59 @@ export default function AdminWorkspace({
             />
           )}
 
-          {/* 8. REMAINING MODULES (PHASE D–G ROLLOUT) */}
+          {/* 7D. ORDERS & FULFILMENT MANAGEMENT (PHASE D) */}
+          {activeNavId.startsWith('sales-') && (
+            <OrdersManagementPanel
+              initialStatusFilter={
+                activeNavId === 'sales-pending'
+                  ? 'PENDING'
+                  : activeNavId === 'sales-processing'
+                  ? 'PROCESSING'
+                  : activeNavId === 'sales-shipped'
+                  ? 'SHIPPED'
+                  : activeNavId === 'sales-delivered'
+                  ? 'DELIVERED'
+                  : activeNavId === 'sales-cancelled'
+                  ? 'CANCELLED'
+                  : activeNavId === 'sales-returns'
+                  ? 'RETURNS'
+                  : 'ALL'
+              }
+              canFulfil={roleHasPermission(staff.activeRole, 'orders:fulfil')}
+              canDeliver={roleHasPermission(staff.activeRole, 'orders:delivery')}
+              canReturns={roleHasPermission(staff.activeRole, 'orders:returns')}
+              canViewPii={roleHasPermission(staff.activeRole, 'customers:pii')}
+              onOrdersUpdated={loadOverview}
+            />
+          )}
+
+          {/* 7E. INVENTORY MANAGEMENT (PHASE D) */}
+          {activeNavId.startsWith('inventory-') && (
+            <InventoryManagementPanel
+              mode={
+                activeNavId === 'inventory-adjustments'
+                  ? 'adjustments'
+                  : activeNavId === 'inventory-low'
+                  ? 'low'
+                  : activeNavId === 'inventory-out'
+                  ? 'out'
+                  : activeNavId === 'inventory-history'
+                  ? 'history'
+                  : 'overview'
+              }
+              canAdjust={roleHasPermission(staff.activeRole, 'inventory:adjust')}
+              onStockChanged={loadOverview}
+            />
+          )}
+
+          {/* 8. REMAINING MODULES (PHASE E–G ROLLOUT) */}
           {activeNavId !== 'overview-dashboard' &&
             activeNavId !== 'overview-notifications' &&
             !isPaymentsRoute &&
             !activeNavId.startsWith('catalogue-') &&
             !activeNavId.startsWith('store-') &&
+            !activeNavId.startsWith('sales-') &&
+            !activeNavId.startsWith('inventory-') &&
             activeNavId !== 'system-staff' &&
             activeNavId !== 'system-matrix' &&
             activeNavId !== 'system-audit' &&
