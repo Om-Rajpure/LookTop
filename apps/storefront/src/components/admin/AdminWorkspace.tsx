@@ -18,6 +18,8 @@ import ProductManagementPanel from '@/components/admin/ProductManagementPanel';
 import StoreManagementPanel from '@/components/admin/StoreManagementPanel';
 import OrdersManagementPanel from '@/components/admin/OrdersManagementPanel';
 import InventoryManagementPanel from '@/components/admin/InventoryManagementPanel';
+import SalesAnalyticsPanel from '@/components/admin/SalesAnalyticsPanel';
+import BehaviourAnalyticsPanel from '@/components/admin/BehaviourAnalyticsPanel';
 import {
   AuditLogsPanel,
   RoleAccessMatrixPanel,
@@ -888,14 +890,55 @@ export default function AdminWorkspace({
             />
           )}
 
-          {/* 8. REMAINING MODULES (PHASE E–G ROLLOUT) */}
+          {/* 7F. SALES & REVENUE ANALYTICS (PHASE E) */}
+          {(activeNavId === 'overview-analytics' ||
+            activeNavId === 'marketing-product-perf' ||
+            activeNavId === 'marketing-campaigns') && (
+            <SalesAnalyticsPanel
+              focusTab={
+                activeNavId === 'marketing-product-perf'
+                  ? 'product-perf'
+                  : activeNavId === 'marketing-campaigns'
+                  ? 'campaigns'
+                  : 'sales'
+              }
+            />
+          )}
+
+          {/* 7G. CUSTOMER BEHAVIOUR, CONVERSION FUNNEL & ABANDONED CARTS (PHASE F) */}
+          {(activeNavId === 'marketing-website' ||
+            activeNavId === 'marketing-funnel' ||
+            activeNavId === 'marketing-abandoned' ||
+            activeNavId === 'marketing-traffic' ||
+            activeNavId === 'customers-wishlist' ||
+            activeNavId === 'customers-activity') && (
+            <BehaviourAnalyticsPanel
+              mode={
+                activeNavId === 'marketing-funnel'
+                  ? 'funnel'
+                  : activeNavId === 'marketing-abandoned'
+                  ? 'abandoned'
+                  : activeNavId === 'marketing-traffic'
+                  ? 'traffic'
+                  : activeNavId === 'customers-wishlist'
+                  ? 'wishlist'
+                  : 'interest'
+              }
+            />
+          )}
+
+          {/* 8. REMAINING MODULES (PHASE G CUSTOMER PROFILES) */}
           {activeNavId !== 'overview-dashboard' &&
+            activeNavId !== 'overview-analytics' &&
             activeNavId !== 'overview-notifications' &&
             !isPaymentsRoute &&
             !activeNavId.startsWith('catalogue-') &&
             !activeNavId.startsWith('store-') &&
             !activeNavId.startsWith('sales-') &&
             !activeNavId.startsWith('inventory-') &&
+            !activeNavId.startsWith('marketing-') &&
+            activeNavId !== 'customers-wishlist' &&
+            activeNavId !== 'customers-activity' &&
             activeNavId !== 'system-staff' &&
             activeNavId !== 'system-matrix' &&
             activeNavId !== 'system-audit' &&

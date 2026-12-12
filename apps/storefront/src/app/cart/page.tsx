@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { POLICIES } from '@looktop/config';
 import { useCart } from '@/context/CartContext';
 import { computeDiscountPercent } from '@/lib/catalog';
+import { trackLookTopEvent } from '@/lib/track-event';
 import {
   Trash2,
   Plus,
@@ -33,6 +34,14 @@ export default function CartPage() {
     0
   );
   const productSavings = Math.max(0, mrpTotal - subtotal);
+
+  useEffect(() => {
+    trackLookTopEvent({
+      eventType: 'cart_viewed',
+      cartValueInr: subtotal,
+      dedupeKey: `cart_${itemCount}`,
+    });
+  }, [itemCount, subtotal]);
 
   return (
     <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-3xl mx-auto px-3 sm:px-6 space-y-5">

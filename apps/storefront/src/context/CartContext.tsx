@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { POLICIES } from '@looktop/config';
 import { resolveCatalogProductAndVariant } from '@/lib/catalog';
+import { trackLookTopEvent } from '@/lib/track-event';
 
 export interface CartItem {
   id: string;
@@ -118,6 +119,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
       return [...prev, { ...newItem, quantity }];
+    });
+    const nextValue =
+      items.reduce((acc, i) => acc + i.price * i.quantity, 0) + newItem.price * quantity;
+    trackLookTopEvent({
+      eventType: 'add_to_cart',
+      productId: newItem.id,
+      categoryHandle: newItem.category?.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      cartValueInr: nextValue,
+      cartItems: [
+        ...items.map((i) => ({ productId: i.id, title: i.title, quantity: i.quantity, price: i.price })),
+        { productId: newItem.id, title: newItem.title, quantity, price: newItem.price },
+      ],
     });
     if (openDrawer) {
       setIsCartOpen(true);

@@ -8,6 +8,7 @@ import {
   getSimilarProducts,
   getSupportContactConfig,
 } from '@/lib/catalog';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 import ProductDetailClient from '@/components/product/ProductDetailClient';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,8 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { handle } = await params;
-  const product = getProductByHandle(handle);
+  const liveCatalog = getAllCatalogProductsSync();
+  const product = getProductByHandle(handle, liveCatalog);
   if (!product) {
     return {
       title: 'Product Not Found | LookTop',
@@ -45,14 +47,15 @@ export default async function SingleProductPage({
 }: ProductPageProps) {
   const { handle } = await params;
   const resolvedSearchParams = await searchParams;
-  const product = getProductByHandle(handle);
+  const liveCatalog = getAllCatalogProductsSync();
+  const product = getProductByHandle(handle, liveCatalog);
 
   if (!product) {
     notFound();
   }
 
   const categoryDefinition = getCategoryForProduct(product);
-  const similarProducts = getSimilarProducts(product, 4);
+  const similarProducts = getSimilarProducts(product, 4, liveCatalog);
   const customerExperiences = getApprovedCustomerExperiences(product.id);
   const supportConfig = getSupportContactConfig();
 

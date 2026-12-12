@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { CATEGORIES, resolveCategoryByHandle } from '@looktop/config';
 import { FEATURED_PRODUCTS, type LookTopProduct } from '@/data/products';
 import WishlistButton from '@/components/wishlist/WishlistButton';
+import { trackLookTopEvent } from '@/lib/track-event';
 import {
   ChevronLeft,
   SlidersHorizontal,
@@ -25,6 +26,13 @@ export default function CategoryProductsPage() {
   const [catalogProducts, setCatalogProducts] = useState<LookTopProduct[]>(FEATURED_PRODUCTS);
 
   useEffect(() => {
+    if (activeCategory) {
+      trackLookTopEvent({
+        eventType: 'category_viewed',
+        categoryHandle: activeCategory.handle,
+        dedupeKey: activeCategory.handle,
+      });
+    }
     fetch('/api/store/catalog', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {

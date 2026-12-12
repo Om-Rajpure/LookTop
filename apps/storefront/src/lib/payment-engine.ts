@@ -10,6 +10,7 @@ import {
   type PaymentStatus,
 } from '@looktop/config';
 import { validateCartItemsServerSide, type ValidatedLineItem } from '@/lib/catalog';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 import {
   getCentralizedPaymentConfig,
   getPublicBeneficiarySummaryFromConfig,
@@ -433,7 +434,7 @@ export async function createOrderWithPaymentRequest(input: {
   }
 
   // Authoritative catalog & price validation
-  const validation = validateCartItemsServerSide(input.items);
+  const validation = validateCartItemsServerSide(input.items, getAllCatalogProductsSync());
   if (!validation.valid) {
     const status =
       validation.errorCode === 'OUT_OF_STOCK' ||

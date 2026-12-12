@@ -211,7 +211,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     iconName: 'LayoutDashboard',
     items: [
       { id: 'overview-dashboard', label: 'Dashboard', requiredPermissions: ['overview:read'], phase: 'A' },
-      { id: 'overview-analytics', label: 'Analytics', requiredPermissions: ['analytics:sales'], phase: 'E' },
+      { id: 'overview-analytics', label: 'Analytics', requiredPermissions: ['analytics:sales'], phase: 'A' },
       { id: 'overview-notifications', label: 'Notifications', requiredPermissions: ['notifications:read'], phase: 'A' },
     ],
   },
@@ -275,8 +275,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { id: 'customers-all', label: 'All Customers', requiredPermissions: ['customers:read'], phase: 'G' },
       { id: 'customers-profiles', label: 'Customer Profiles', requiredPermissions: ['customers:pii'], phase: 'G' },
-      { id: 'customers-wishlist', label: 'Wishlist Analytics', requiredPermissions: ['analytics:behaviour'], phase: 'F' },
-      { id: 'customers-activity', label: 'Customer Activity', requiredPermissions: ['analytics:behaviour'], phase: 'F' },
+      { id: 'customers-wishlist', label: 'Wishlist Analytics', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
+      { id: 'customers-activity', label: 'Customer Activity', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
     ],
   },
   {
@@ -284,12 +284,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'MARKETING & INSIGHTS',
     iconName: 'TrendingUp',
     items: [
-      { id: 'marketing-website', label: 'Website Analytics', requiredPermissions: ['analytics:behaviour'], phase: 'F' },
-      { id: 'marketing-product-perf', label: 'Product Performance', requiredPermissions: ['analytics:sales'], phase: 'E' },
-      { id: 'marketing-funnel', label: 'Conversion Funnel', requiredPermissions: ['analytics:behaviour'], phase: 'F' },
-      { id: 'marketing-abandoned', label: 'Abandoned Carts', requiredPermissions: ['analytics:behaviour'], phase: 'F' },
-      { id: 'marketing-traffic', label: 'Traffic Sources', requiredPermissions: ['marketing:read'], phase: 'F' },
-      { id: 'marketing-campaigns', label: 'Campaign Performance', requiredPermissions: ['marketing:read'], phase: 'E' },
+      { id: 'marketing-website', label: 'Website Analytics', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
+      { id: 'marketing-product-perf', label: 'Product Performance', requiredPermissions: ['analytics:sales'], phase: 'A' },
+      { id: 'marketing-funnel', label: 'Conversion Funnel', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
+      { id: 'marketing-abandoned', label: 'Abandoned Carts', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
+      { id: 'marketing-traffic', label: 'Traffic Sources', requiredPermissions: ['marketing:read'], phase: 'A' },
+      { id: 'marketing-campaigns', label: 'Campaign Performance', requiredPermissions: ['marketing:read'], phase: 'A' },
     ],
   },
   {

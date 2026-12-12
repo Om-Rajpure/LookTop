@@ -1,6 +1,5 @@
 import { CATEGORIES, POLICIES, type CategoryDefinition } from '@looktop/config';
-import type { LookTopProduct, ProductVariant } from '@/data/products';
-import { getAllCatalogProductsSync } from '@/lib/catalog-store';
+import { FEATURED_PRODUCTS, type LookTopProduct, type ProductVariant } from '@/data/products';
 
 export interface VariantOptionGroup {
   key: string;
@@ -100,15 +99,15 @@ const LEGACY_CART_PRODUCT_ALIASES: Record<
 
 export function resolveCatalogProductAndVariant(
   productIdOrHandle: string,
-  variantId?: string
+  variantId?: string,
+  catalogProducts: LookTopProduct[] = FEATURED_PRODUCTS
 ): { product: LookTopProduct; variant: ProductVariant } | null {
   const key = productIdOrHandle.trim();
   const alias = LEGACY_CART_PRODUCT_ALIASES[key.toLowerCase()];
 
-  const productsList = getAllCatalogProductsSync();
   const product = alias
-    ? productsList.find((p) => p.id === alias.productId)
-    : productsList.find(
+    ? catalogProducts.find((p) => p.id === alias.productId)
+    : catalogProducts.find(
         (p) => p.id === key || p.handle.toLowerCase() === key.toLowerCase()
       );
 
@@ -133,9 +132,12 @@ export function resolveCatalogProductAndVariant(
  */
 export const APPROVED_CUSTOMER_EXPERIENCES: CustomerExperienceItem[] = [];
 
-export function getProductByHandle(handle: string): LookTopProduct | undefined {
+export function getProductByHandle(
+  handle: string,
+  catalogProducts: LookTopProduct[] = FEATURED_PRODUCTS
+): LookTopProduct | undefined {
   const normalized = handle.trim().toLowerCase();
-  return getAllCatalogProductsSync().find((p) => p.handle.toLowerCase() === normalized);
+  return catalogProducts.find((p) => p.handle.toLowerCase() === normalized);
 }
 
 export function getCategoryForProduct(product: LookTopProduct): CategoryDefinition | undefined {
@@ -150,8 +152,12 @@ export function getCategoryForProduct(product: LookTopProduct): CategoryDefiniti
  * Returns only genuinely related products in the same category, excluding the current product.
  * Never pads with unrelated categories.
  */
-export function getSimilarProducts(product: LookTopProduct, limit = 4): LookTopProduct[] {
-  return getAllCatalogProductsSync()
+export function getSimilarProducts(
+  product: LookTopProduct,
+  limit = 4,
+  catalogProducts: LookTopProduct[] = FEATURED_PRODUCTS
+): LookTopProduct[] {
+  return catalogProducts
     .filter(
       (candidate) =>
         candidate.id !== product.id && candidate.categoryHandle === product.categoryHandle
@@ -213,7 +219,8 @@ export function getApprovedCustomerExperiences(productId: string): CustomerExper
  * Authoritative server-side validation of product, variant, pricing, discounts, and inventory.
  */
 export function validateCartItemsServerSide(
-  requestedItems: Array<{ product_id: string; variant_id: string; quantity: number }>
+  requestedItems: Array<{ product_id: string; variant_id: string; quantity: number }>,
+  catalogProducts: LookTopProduct[] = FEATURED_PRODUCTS
 ): CartValidationResult {
   if (!Array.isArray(requestedItems) || requestedItems.length === 0) {
     return {
@@ -252,9 +259,13 @@ export function validateCartItemsServerSide(
       };
     }
 
-    const resolved = resolveCatalogProductAndVariant(reqItem.product_id, reqItem.variant_id);
+    const resolved = resolveCatalogProductAndVariant(
+      reqItem.product_id,
+      reqItem.variant_id,
+      catalogProducts
+    );
     if (!resolved) {
-      const productExists = getAllCatalogProductsSync().some(
+      const productExists = catalogProducts.some(
         (p) =>
           p.id === reqItem.product_id ||
           p.handle.toLowerCase() === reqItem.product_id.toLowerCase() ||

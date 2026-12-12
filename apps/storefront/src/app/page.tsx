@@ -11,6 +11,7 @@ import { FEATURED_PRODUCTS, type LookTopProduct } from '@/data/products';
 import WishlistButton from '@/components/wishlist/WishlistButton';
 import { computeDiscountPercent } from '@/lib/catalog';
 import type { StoreCmsConfig } from '@/lib/cms-store';
+import { trackLookTopEvent } from '@/lib/track-event';
 import {
   ShieldCheck,
   CreditCard,
@@ -24,6 +25,7 @@ export default function HomePage() {
   const [cms, setCms] = useState<StoreCmsConfig | null>(null);
 
   useEffect(() => {
+    trackLookTopEvent({ eventType: 'homepage_viewed', dedupeKey: 'home' });
     fetch('/api/store/catalog', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {

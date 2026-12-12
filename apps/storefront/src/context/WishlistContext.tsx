@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { FEATURED_PRODUCTS, type LookTopProduct, type ProductVariant } from '@/data/products';
+import { trackLookTopEvent } from '@/lib/track-event';
 
 const GUEST_WISHLIST_KEY = 'looktop_guest_wishlist';
 
@@ -274,9 +275,11 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         if (currentlySaved) {
           await removeFromWishlist(productId);
+          trackLookTopEvent({ eventType: 'wishlist_removed', productId });
           return false;
         } else {
           await addRecord(productId, variantId);
+          trackLookTopEvent({ eventType: 'wishlist_added', productId });
           return true;
         }
       } finally {

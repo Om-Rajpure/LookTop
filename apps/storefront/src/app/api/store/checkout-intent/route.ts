@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { POLICIES } from '@looktop/config';
 import { validateCartItemsServerSide } from '@/lib/catalog';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 
 const MEDUSA_BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
@@ -31,7 +32,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const validation = validateCartItemsServerSide(body.items ?? []);
+  const validation = validateCartItemsServerSide(
+    body.items ?? [],
+    getAllCatalogProductsSync()
+  );
   if (!validation.valid) {
     const status =
       validation.errorCode === 'OUT_OF_STOCK' ||

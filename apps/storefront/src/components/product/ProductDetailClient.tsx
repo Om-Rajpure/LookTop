@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { POLICIES, type CategoryDefinition } from '@looktop/config';
 import type { LookTopProduct, ProductVariant } from '@/data/products';
 import { useCart } from '@/context/CartContext';
+import { trackLookTopEvent } from '@/lib/track-event';
 import {
   computeDiscountPercent,
   extractVariantOptionGroups,
@@ -120,6 +121,15 @@ export default function ProductDetailClient({
   const isOutOfStock = availableStock <= 0;
 
   useEffect(() => {
+    trackLookTopEvent({
+      eventType: 'product_viewed',
+      productId: product.id,
+      categoryHandle: product.categoryHandle,
+      dedupeKey: product.id,
+    });
+  }, [product.id, product.categoryHandle]);
+
+  useEffect(() => {
     setQuantity((prev) => {
       if (availableStock <= 0) return 1;
       return Math.min(Math.max(1, prev), availableStock);
@@ -170,6 +180,11 @@ export default function ProductDetailClient({
     if (partialMatch) {
       setSelectedVariantId(partialMatch.id);
       setActionStatus(null);
+      trackLookTopEvent({
+        eventType: 'variant_selected',
+        productId: product.id,
+        categoryHandle: product.categoryHandle,
+      });
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
         url.searchParams.set('variant', partialMatch.id);

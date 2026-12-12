@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { POLICIES, type PaymentMethod } from '@looktop/config';
 import { useCart } from '@/context/CartContext';
+import { trackLookTopEvent } from '@/lib/track-event';
 import type {
   CodPolicyConfig,
   LookTopOrder,
@@ -104,6 +105,22 @@ export default function CheckoutPage() {
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    if (items.length > 0 && idempotencyKey) {
+      trackLookTopEvent({
+        eventType: 'checkout_started',
+        cartValueInr: subtotal,
+        cartItems: items.map((i) => ({
+          productId: i.id,
+          title: i.title,
+          quantity: i.quantity,
+          price: i.price,
+        })),
+        dedupeKey: `chk_${idempotencyKey}`,
+      });
+    }
+  }, [items, subtotal, idempotencyKey]);
+
   const expressSurcharge = selectedDelivery === 'express' ? 99 : 0;
   const orderTotal = subtotal + shippingFee + expressSurcharge;
   const codAdvanceAmount = Math.min(orderTotal, POLICIES.cashOnDelivery.advanceAmount);
@@ -158,6 +175,11 @@ export default function CheckoutPage() {
       return;
     }
     setErrorMsg(null);
+    trackLookTopEvent({
+      eventType: 'address_submitted',
+      cartValueInr: orderTotal,
+      dedupeKey: `addr_${idempotencyKey}`,
+    });
     setStep('payment');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -173,6 +195,17 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setErrorMsg(null);
     setInfoMsg(null);
+
+    trackLookTopEvent({
+      eventType: 'payment_method_selected',
+      cartValueInr: orderTotal,
+      dedupeKey: `pm_${idempotencyKey}_${selectedPayment}`,
+    });
+    trackLookTopEvent({
+      eventType: 'payment_initiated',
+      cartValueInr: orderTotal,
+      dedupeKey: `pinit_${idempotencyKey}`,
+    });
 
     try {
       const response = await fetch('/api/store/orders', {
@@ -211,6 +244,11 @@ export default function CheckoutPage() {
       setActivePaymentRequest(payload.paymentRequest as LookTopPaymentRequest);
       if (payload.beneficiary) setBeneficiary(payload.beneficiary);
       if (payload.codPolicy) setCodPolicy(payload.codPolicy);
+      trackLookTopEvent({
+        eventType: 'order_completed',
+        cartValueInr: payload.order?.totalAmountInr ?? orderTotal,
+        dedupeKey: `ord_${payload.order?.id ?? idempotencyKey}`,
+      });
       clearCart();
       setStep('pay');
       window.scrollTo({ top: 0, behavior: 'smooth' });
