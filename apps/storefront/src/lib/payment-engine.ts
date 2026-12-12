@@ -11,6 +11,11 @@ import {
   type StaffRole,
 } from '@looktop/config';
 import { validateCartItemsServerSide, type ValidatedLineItem } from '@/lib/catalog';
+import {
+  getCentralizedPaymentConfig,
+  getPublicBeneficiarySummaryFromConfig,
+  type CentralizedPaymentConfig,
+} from '@/lib/payment-config';
 import { STAFF_PERSONAS } from '@/lib/staff-personas';
 
 export type VerificationSource =
@@ -132,16 +137,7 @@ export interface CodPolicyConfig {
   updatedAt: string;
 }
 
-export interface BeneficiaryConfig {
-  providerMode: 'personal_direct' | 'merchant_gateway';
-  upiVpa: string | null;
-  upiPayeeName: string;
-  staticQrUrl: string | null;
-  bankAccountHolder: string | null;
-  bankName: string | null;
-  bankAccountNumber: string | null;
-  bankIfsc: string | null;
-}
+export type BeneficiaryConfig = CentralizedPaymentConfig;
 
 interface PaymentsStoreData {
   orders: LookTopOrder[];
@@ -225,49 +221,11 @@ async function withStoreLock<T>(fn: (store: PaymentsStoreData) => Promise<T>): P
 }
 
 export function getBeneficiaryConfig(): BeneficiaryConfig {
-  const modeRaw = process.env.LOOKTOP_PAYMENT_MODE?.trim();
-  const providerMode = modeRaw === 'merchant_gateway' ? 'merchant_gateway' : 'personal_direct';
-  const upiVpa = process.env.LOOKTOP_UPI_VPA?.trim() || null;
-  const upiPayeeName = process.env.LOOKTOP_UPI_PAYEE_NAME?.trim() || 'LookTop';
-  const staticQrUrl = process.env.LOOKTOP_STATIC_QR_URL?.trim() || null;
-  const bankAccountHolder = process.env.LOOKTOP_BANK_ACCOUNT_HOLDER?.trim() || null;
-  const bankName = process.env.LOOKTOP_BANK_NAME?.trim() || null;
-  const bankAccountNumber = process.env.LOOKTOP_BANK_ACCOUNT_NUMBER?.trim() || null;
-  const bankIfsc = process.env.LOOKTOP_BANK_IFSC?.trim()?.toUpperCase() || null;
-
-  return {
-    providerMode,
-    upiVpa,
-    upiPayeeName,
-    staticQrUrl,
-    bankAccountHolder,
-    bankName,
-    bankAccountNumber,
-    bankIfsc,
-  };
+  return getCentralizedPaymentConfig();
 }
 
 export function getPublicBeneficiarySummary() {
-  const cfg = getBeneficiaryConfig();
-  return {
-    providerMode: cfg.providerMode,
-    upiConfigured: Boolean(cfg.upiVpa),
-    upiVpa: cfg.upiVpa,
-    upiPayeeName: cfg.upiPayeeName,
-    staticQrUrl: cfg.staticQrUrl,
-    bankTransferConfigured: Boolean(
-      cfg.bankAccountHolder && cfg.bankName && cfg.bankAccountNumber && cfg.bankIfsc
-    ),
-    bankDetails:
-      cfg.bankAccountHolder && cfg.bankName && cfg.bankAccountNumber && cfg.bankIfsc
-        ? {
-            accountHolder: cfg.bankAccountHolder,
-            bankName: cfg.bankName,
-            accountNumber: cfg.bankAccountNumber,
-            ifsc: cfg.bankIfsc,
-          }
-        : null,
-  };
+  return getPublicBeneficiarySummaryFromConfig();
 }
 
 export function calculatePaymentBreakdown(
@@ -309,28 +267,30 @@ export function calculatePaymentBreakdown(
 
 export async function generateUpiQrPayload(params: {
   vpa: string | null;
-  payeeName: string;
+  payeeName: string | null;
   amountInr: number;
+  currency?: string;
   orderNumber: string;
   paymentRequestId: string;
 }): Promise<{ upiUri: string | null; qrDataUrl: string | null }> {
-  if (!params.vpa) {
+  if (!params.vpa || !params.payeeName) {
     return { upiUri: null, qrDataUrl: null };
   }
 
-  const query = new URLSearchParams({
-    pa: params.vpa,
-    pn: params.payeeName,
-    am: params.amountInr.toFixed(2),
-    cu: 'INR',
-    tr: params.paymentRequestId.replace(/[^A-Za-z0-9]/g, '').slice(0, 32),
-    tn: `LookTop ${params.orderNumber}`,
-  });
+  const currency = (params.currency || POLICIES.currency || 'INR').toUpperCase();
+  const formattedAmount = params.amountInr.toFixed(2);
+  // NPCI UPI payment URI: preserve literal '@' in pa and '%20' spaces via encodeURIComponent
+  const upiUri =
+    `upi://pay?pa=${params.vpa}` +
+    `&pn=${encodeURIComponent(params.payeeName)}` +
+    `&am=${formattedAmount}` +
+    `&cu=${encodeURIComponent(currency)}` +
+    `&tn=${encodeURIComponent(params.orderNumber)}`;
 
-  const upiUri = `upi://pay?${query.toString()}`;
   const qrDataUrl = await QRCode.toDataURL(upiUri, {
-    width: 320,
-    margin: 2,
+    width: 360,
+    margin: 4,
+    errorCorrectionLevel: 'M',
     color: {
       dark: '#111114',
       light: '#FFFFFF',
@@ -562,6 +522,7 @@ export async function createOrderWithPaymentRequest(input: {
           vpa: beneficiaryCfg.upiVpa,
           payeeName: beneficiaryCfg.upiPayeeName,
           amountInr: totals.payableNowInr,
+          currency: beneficiaryCfg.currency,
           orderNumber,
           paymentRequestId,
         })

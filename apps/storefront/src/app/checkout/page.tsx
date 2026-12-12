@@ -28,13 +28,19 @@ import {
   Upload,
   ExternalLink,
   Mail,
+  Phone,
+  AlertTriangle,
+  Smartphone,
 } from 'lucide-react';
 
 interface BeneficiaryPublicSummary {
   providerMode: 'personal_direct' | 'merchant_gateway';
+  paymentModeLabel: string;
+  currency: string;
   upiConfigured: boolean;
   upiVpa: string | null;
-  upiPayeeName: string;
+  upiPayeeName: string | null;
+  paymentContactNumber: string | null;
   staticQrUrl: string | null;
   bankTransferConfigured: boolean;
   bankDetails: {
@@ -69,6 +75,7 @@ export default function CheckoutPage() {
   const [activeOrder, setActiveOrder] = useState<LookTopOrder | null>(null);
   const [activePaymentRequest, setActivePaymentRequest] =
     useState<LookTopPaymentRequest | null>(null);
+  const [qrDisplayMode, setQrDisplayMode] = useState<'dynamic' | 'static'>('dynamic');
 
   // UTR & Screenshot proof submission
   const [utrInput, setUtrInput] = useState('');
@@ -987,87 +994,232 @@ export default function CheckoutPage() {
                     </button>
                   </div>
 
-                  {/* UPI QR & Details */}
+                  {/* PAY USING UPI — Mode A (Dynamic Order QR) & Mode B (Original Static QR Fallback) */}
                   {(activeOrder.paymentMethod === 'UPI_FULL' ||
-                    activeOrder.paymentMethod === 'COD_ADVANCE') && (
-                    <div className="bg-black border border-stone-800 rounded-2xl p-4 space-y-4">
-                      <div className="flex flex-col sm:flex-row items-center gap-4">
-                        {activePaymentRequest.qrDataUrl || activePaymentRequest.staticQrUrl ? (
-                          <div className="bg-white p-2.5 rounded-2xl shrink-0">
-                            <img
-                              src={
-                                activePaymentRequest.qrDataUrl ||
-                                activePaymentRequest.staticQrUrl ||
-                                ''
-                              }
-                              alt={`UPI QR for ₹${activePaymentRequest.expectedAmountInr}`}
-                              className="w-44 h-44 object-contain"
-                            />
-                          </div>
-                        ) : (
-                          <div className="w-44 h-44 rounded-2xl bg-[#141416] border border-dashed border-stone-700 flex flex-col items-center justify-center text-center p-3 text-xs text-stone-400 shrink-0">
-                            <QrCode className="w-8 h-8 text-looktop-orange mb-2" />
-                            <span>
-                              Set <code>LOOKTOP_UPI_VPA</code> in server env to render live UPI QR
-                            </span>
-                          </div>
-                        )}
+                    activeOrder.paymentMethod === 'COD_ADVANCE') && (() => {
+                    const hasDynamicQr = Boolean(activePaymentRequest.qrDataUrl);
+                    const staticQrSrc =
+                      activePaymentRequest.staticQrUrl || beneficiary?.staticQrUrl || null;
+                    const hasStaticQr = Boolean(staticQrSrc);
+                    const effectiveQrMode: 'dynamic' | 'static' =
+                      qrDisplayMode === 'static' && hasStaticQr
+                        ? 'static'
+                        : hasDynamicQr
+                        ? 'dynamic'
+                        : 'static';
 
-                        <div className="flex-1 space-y-2.5 text-xs text-stone-300 w-full">
-                          <p className="text-sm font-bold text-white">
-                            Scan with GPay, PhonePe, Paytm, or BHIM
-                          </p>
-                          <p className="text-stone-400">
-                            1. Open any UPI app and scan the QR code or copy the UPI ID below.
-                            <br />
-                            2. Pay the exact amount{' '}
-                            <strong className="text-white">
-                              ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
-                            </strong>
-                            .
-                            <br />
-                            3. Enter your 12-digit UPI UTR / Reference number below.
-                          </p>
+                    return (
+                      <div
+                        data-testid="upi-payment-panel"
+                        className="bg-black border border-stone-800 rounded-2xl p-4 sm:p-5 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-800">
+                          <div>
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-looktop-orange">
+                              Pay Using UPI
+                            </p>
+                            <p className="text-[11px] text-stone-400">
+                              {effectiveQrMode === 'dynamic'
+                                ? 'Order-Specific Dynamic UPI QR (Exact amount & reference embedded)'
+                                : 'Static UPI QR Fallback (Manual exact amount entry required)'}
+                            </p>
+                          </div>
 
-                          {beneficiary?.upiVpa && (
-                            <div className="flex items-center justify-between gap-2 bg-[#141416] border border-stone-800 rounded-xl px-3 py-2">
-                              <span className="font-mono text-white truncate">
-                                {beneficiary.upiVpa}
-                              </span>
+                          {hasDynamicQr && hasStaticQr && (
+                            <div className="inline-flex rounded-full bg-[#141416] border border-stone-800 p-0.5 text-[11px]">
                               <button
                                 type="button"
-                                onClick={() => copyValue('upi', beneficiary.upiVpa!)}
-                                className="text-looktop-orange font-bold shrink-0 flex items-center gap-1"
+                                data-testid="qr-mode-dynamic"
+                                onClick={() => setQrDisplayMode('dynamic')}
+                                className={`px-3 py-1 rounded-full font-bold transition-colors ${
+                                  effectiveQrMode === 'dynamic'
+                                    ? 'bg-looktop-orange text-white'
+                                    : 'text-stone-300 hover:text-white'
+                                }`}
                               >
-                                {copiedKey === 'upi' ? (
-                                  <Check className="w-3.5 h-3.5" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                                <span>{copiedKey === 'upi' ? 'Copied' : 'Copy UPI ID'}</span>
+                                Order QR
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="qr-mode-static"
+                                onClick={() => setQrDisplayMode('static')}
+                                className={`px-3 py-1 rounded-full font-bold transition-colors ${
+                                  effectiveQrMode === 'static'
+                                    ? 'bg-looktop-orange text-white'
+                                    : 'text-stone-300 hover:text-white'
+                                }`}
+                              >
+                                Static QR Fallback
                               </button>
                             </div>
                           )}
+                        </div>
 
-                          {activePaymentRequest.upiUri && (
-                            <div className="space-y-1">
-                              <a
-                                href={activePaymentRequest.upiUri}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs font-bold transition-colors"
-                              >
-                                <span>Open UPI App</span>
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                              <p className="text-[10px] text-stone-400">
-                                Note: For personal UPI accounts above ₹2,000, PSP apps cap
-                                gallery scans—please scan directly or pay via copied UPI ID.
-                              </p>
+                        {/* Mandatory Beneficiary & Amount Verification Warning */}
+                        <div className="bg-amber-950/35 border border-amber-700/60 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
+                          <AlertTriangle className="w-4 h-4 text-looktop-orange shrink-0 mt-0.5" />
+                          <p className="font-medium">
+                            Please verify the recipient name and amount before completing your
+                            payment.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col md:flex-row items-center md:items-start gap-5">
+                          {/* QR Column — Preserve white quiet zone and uncropped proportions */}
+                          <div className="flex flex-col items-center shrink-0">
+                            {effectiveQrMode === 'dynamic' && activePaymentRequest.qrDataUrl ? (
+                              <div className="bg-white p-3.5 rounded-2xl shadow-md">
+                                <img
+                                  data-testid="dynamic-upi-qr-img"
+                                  src={activePaymentRequest.qrDataUrl}
+                                  alt={`Dynamic UPI QR for ₹${activePaymentRequest.expectedAmountInr} (${activeOrder.orderNumber})`}
+                                  className="w-48 h-48 sm:w-52 sm:h-52 object-contain"
+                                />
+                              </div>
+                            ) : effectiveQrMode === 'static' && staticQrSrc ? (
+                              <div className="bg-white p-3 rounded-2xl shadow-md flex flex-col items-center space-y-2 max-w-[260px]">
+                                <img
+                                  data-testid="static-upi-qr-img"
+                                  src={staticQrSrc}
+                                  alt={`Original LookTop UPI QR for ${beneficiary?.upiVpa ?? 'UPI payment'}`}
+                                  className="w-56 h-auto object-contain rounded-lg"
+                                />
+                                {beneficiary?.upiVpa && (
+                                  <p className="text-xs font-mono font-bold text-stone-900 text-center px-2">
+                                    {beneficiary.upiVpa}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="w-48 h-48 rounded-2xl bg-[#141416] border border-dashed border-stone-700 flex flex-col items-center justify-center text-center p-4 text-xs text-stone-400">
+                                <QrCode className="w-8 h-8 text-looktop-orange mb-2" />
+                                <span>
+                                  UPI beneficiary configuration missing. Set{' '}
+                                  <code>LOOKTOP_UPI_VPA</code> and{' '}
+                                  <code>LOOKTOP_UPI_PAYEE_NAME</code> in server env.
+                                </span>
+                              </div>
+                            )}
+
+                            <p className="text-[11px] text-stone-400 mt-2 text-center max-w-[230px] flex items-center justify-center gap-1">
+                              <Smartphone className="w-3.5 h-3.5 text-looktop-orange shrink-0" />
+                              <span>
+                                Scanning from another phone? Point your second phone&apos;s UPI
+                                camera directly at the QR.
+                              </span>
+                            </p>
+                          </div>
+
+                          {/* Beneficiary Metadata, Actions & 6-Step Instructions */}
+                          <div className="flex-1 space-y-3 text-xs text-stone-300 w-full min-w-0">
+                            {beneficiary?.upiPayeeName && (
+                              <div className="bg-[#141416] border border-stone-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                                <span className="text-stone-400">Payee Name</span>
+                                <span
+                                  data-testid="upi-payee-name"
+                                  className="font-bold text-white"
+                                >
+                                  {beneficiary.upiPayeeName}
+                                </span>
+                              </div>
+                            )}
+
+                            {beneficiary?.upiVpa && (
+                              <div className="flex items-center justify-between gap-2 bg-[#141416] border border-stone-800 rounded-xl px-3.5 py-2.5">
+                                <div className="min-w-0">
+                                  <span className="text-[10px] uppercase tracking-wider text-stone-400 block">
+                                    UPI ID
+                                  </span>
+                                  <span
+                                    data-testid="upi-id-value"
+                                    className="font-mono font-bold text-white truncate block"
+                                  >
+                                    {beneficiary.upiVpa}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid="copy-upi-id-btn"
+                                  onClick={() => copyValue('upi', beneficiary.upiVpa!)}
+                                  className="text-looktop-orange font-bold shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-black border border-stone-700 hover:border-looktop-orange transition-colors"
+                                >
+                                  {copiedKey === 'upi' ? (
+                                    <Check className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{copiedKey === 'upi' ? 'Copied' : 'Copy UPI ID'}</span>
+                                </button>
+                              </div>
+                            )}
+
+                            {effectiveQrMode === 'static' && (
+                              <div className="bg-[#18120e] border border-looktop-orange/50 rounded-xl p-3 text-xs text-stone-200 space-y-1">
+                                <p className="font-bold text-looktop-orange">
+                                  Static QR — Manual Amount Required
+                                </p>
+                                <p>
+                                  This static QR does not prefill the order total. Manually enter
+                                  exactly{' '}
+                                  <strong className="text-white">
+                                    ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
+                                  </strong>{' '}
+                                  and add note{' '}
+                                  <strong className="font-mono text-white">
+                                    {activeOrder.orderNumber}
+                                  </strong>{' '}
+                                  inside your UPI app.
+                                </p>
+                              </div>
+                            )}
+
+                            <div className="bg-[#141416] border border-stone-800 rounded-xl p-3 space-y-1.5">
+                              <p className="font-bold text-white">How to Complete Your Payment</p>
+                              <ol className="list-decimal list-inside space-y-1 text-stone-300 text-[11px] sm:text-xs">
+                                <li>Open your preferred UPI application (GPay, PhonePe, Paytm, BHIM).</li>
+                                <li>Scan the QR code (or copy the UPI ID above).</li>
+                                <li>
+                                  Verify the recipient name
+                                  {beneficiary?.upiPayeeName ? (
+                                    <>
+                                      {' '}
+                                      (<strong className="text-white">{beneficiary.upiPayeeName}</strong>)
+                                    </>
+                                  ) : null}
+                                  .
+                                </li>
+                                <li>
+                                  Pay the exact displayed amount (
+                                  <strong className="text-white">
+                                    ₹{activePaymentRequest.expectedAmountInr.toLocaleString('en-IN')}
+                                  </strong>
+                                  ).
+                                </li>
+                                <li>Return to LookTop.</li>
+                                <li>Submit the 12-digit UPI transaction reference (UTR) below.</li>
+                              </ol>
                             </div>
-                          )}
+
+                            {activePaymentRequest.upiUri && (
+                              <div className="flex flex-wrap items-center gap-3 pt-1">
+                                <a
+                                  data-testid="open-upi-app-link"
+                                  href={activePaymentRequest.upiUri}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs font-bold transition-colors"
+                                >
+                                  <span>Open UPI App</span>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                                <span className="text-[11px] text-stone-400">
+                                  Works directly on mobile devices with UPI apps installed.
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Bank Transfer (NEFT / IMPS) Details */}
                   {activeOrder.paymentMethod === 'BANK_TRANSFER' && (
@@ -1184,18 +1336,30 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* Support Contact */}
-              <div className="flex items-center justify-between text-xs text-stone-400 pt-2 border-t border-stone-800">
+              {/* Payment Assistance & Support Contact */}
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-stone-400 pt-3 border-t border-stone-800">
                 <span>Need payment assistance?</span>
-                <a
-                  href={`mailto:support@looktop.in?subject=${encodeURIComponent(
-                    `Payment Help — Order ${activeOrder.orderNumber}`
-                  )}`}
-                  className="inline-flex items-center gap-1.5 text-looktop-orange hover:underline font-semibold"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>support@looktop.in</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-4">
+                  {beneficiary?.paymentContactNumber && (
+                    <a
+                      data-testid="payment-contact-link"
+                      href={`tel:+91${beneficiary.paymentContactNumber}`}
+                      className="inline-flex items-center gap-1.5 text-stone-200 hover:text-looktop-orange font-semibold transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-looktop-orange" />
+                      <span>Payment Helpline: {beneficiary.paymentContactNumber}</span>
+                    </a>
+                  )}
+                  <a
+                    href={`mailto:support@looktop.in?subject=${encodeURIComponent(
+                      `Payment Help — Order ${activeOrder.orderNumber}`
+                    )}`}
+                    className="inline-flex items-center gap-1.5 text-looktop-orange hover:underline font-semibold"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>support@looktop.in</span>
+                  </a>
+                </div>
               </div>
             </div>
           )}
