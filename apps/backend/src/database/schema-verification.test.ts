@@ -133,3 +133,27 @@ test('Migration 005_looktop_admin_rbac_and_audit.sql defines staff, sessions, th
     assert.ok(sql.includes(`'${role}'`), `Role ${role} must be supported`);
   }
 });
+
+test('Migrations 006 and 007 define CMS product, inventory movement, store config, and analytics event tables', () => {
+  const m006 = [
+    path.join(__dirname, 'migrations', '006_looktop_catalog_and_cms.sql'),
+    path.join(__dirname, '..', '..', 'src', 'database', 'migrations', '006_looktop_catalog_and_cms.sql'),
+    path.resolve(process.cwd(), 'src', 'database', 'migrations', '006_looktop_catalog_and_cms.sql'),
+    path.resolve(process.cwd(), 'apps', 'backend', 'src', 'database', 'migrations', '006_looktop_catalog_and_cms.sql'),
+  ].find((p) => fs.existsSync(p));
+  assert.ok(m006, 'Migration 006 file must exist');
+  const sql6 = fs.readFileSync(m006, 'utf-8');
+  for (const t of ['looktop_cms_product', 'looktop_inventory_movement', 'looktop_store_cms_config']) {
+    assert.ok(sql6.includes(`CREATE TABLE IF NOT EXISTS ${t}`), `Table ${t} missing in 006`);
+  }
+
+  const m007 = [
+    path.join(__dirname, 'migrations', '007_looktop_analytics_events.sql'),
+    path.join(__dirname, '..', '..', 'src', 'database', 'migrations', '007_looktop_analytics_events.sql'),
+    path.resolve(process.cwd(), 'src', 'database', 'migrations', '007_looktop_analytics_events.sql'),
+    path.resolve(process.cwd(), 'apps', 'backend', 'src', 'database', 'migrations', '007_looktop_analytics_events.sql'),
+  ].find((p) => fs.existsSync(p));
+  assert.ok(m007, 'Migration 007 file must exist');
+  const sql7 = fs.readFileSync(m007, 'utf-8');
+  assert.ok(sql7.includes('CREATE TABLE IF NOT EXISTS looktop_analytics_event'));
+});

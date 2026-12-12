@@ -20,6 +20,7 @@ import OrdersManagementPanel from '@/components/admin/OrdersManagementPanel';
 import InventoryManagementPanel from '@/components/admin/InventoryManagementPanel';
 import SalesAnalyticsPanel from '@/components/admin/SalesAnalyticsPanel';
 import BehaviourAnalyticsPanel from '@/components/admin/BehaviourAnalyticsPanel';
+import CustomerManagementPanel from '@/components/admin/CustomerManagementPanel';
 import {
   AuditLogsPanel,
   RoleAccessMatrixPanel,
@@ -447,14 +448,14 @@ export default function AdminWorkspace({
             </button>
 
             {/* Role Switcher (Restricted to server-assigned roles) */}
-            <div className="flex items-center gap-1.5 bg-black border border-stone-800 rounded-full px-2.5 py-1">
+            <div className="flex items-center gap-1.5 bg-black border border-stone-800 rounded-xl sm:rounded-full px-2.5 sm:py-1">
               <span className="text-[10px] text-stone-400 hidden md:inline">Role:</span>
               <select
                 aria-label="Switch active staff role"
                 data-testid="admin-role-select"
                 value={staff.activeRole}
                 onChange={(e) => handleRoleSwitch(e.target.value as AdminRole)}
-                className="bg-transparent text-xs font-bold text-looktop-orange focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-looktop-orange focus:outline-none cursor-pointer !min-h-[36px] sm:!min-h-0 py-1.5 sm:py-0 leading-normal"
               >
                 {staff.assignedRoles.map((r) => (
                   <option key={r} value={r} className="bg-[#111114] text-white">
@@ -927,42 +928,13 @@ export default function AdminWorkspace({
             />
           )}
 
-          {/* 8. REMAINING MODULES (PHASE G CUSTOMER PROFILES) */}
-          {activeNavId !== 'overview-dashboard' &&
-            activeNavId !== 'overview-analytics' &&
-            activeNavId !== 'overview-notifications' &&
-            !isPaymentsRoute &&
-            !activeNavId.startsWith('catalogue-') &&
-            !activeNavId.startsWith('store-') &&
-            !activeNavId.startsWith('sales-') &&
-            !activeNavId.startsWith('inventory-') &&
-            !activeNavId.startsWith('marketing-') &&
-            activeNavId !== 'customers-wishlist' &&
-            activeNavId !== 'customers-activity' &&
-            activeNavId !== 'system-staff' &&
-            activeNavId !== 'system-matrix' &&
-            activeNavId !== 'system-audit' &&
-            activeNavId !== 'system-settings' && (
-              <div className="bg-[#111114] border border-stone-800 rounded-2xl p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-looktop-orange/15 border border-looktop-orange/40 text-looktop-orange">
-                      Phase {activeNavMeta.item.phase} Module
-                    </span>
-                    <h2 className="text-lg font-bold text-white mt-2">
-                      {activeNavMeta.item.label}
-                    </h2>
-                    <p className="text-xs text-stone-400 mt-1">
-                      Permissions verified for{' '}
-                      <strong className="text-white">
-                        {ROLE_META[staff.activeRole].label}
-                      </strong>
-                      .
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
+          {/* 7H. CUSTOMER MANAGEMENT & PROFILES (PHASE G) */}
+          {(activeNavId === 'customers-all' ||
+            activeNavId === 'customers-profiles') && (
+            <CustomerManagementPanel
+              mode={activeNavId === 'customers-profiles' ? 'profiles' : 'all'}
+            />
+          )}
         </main>
       </div>
 

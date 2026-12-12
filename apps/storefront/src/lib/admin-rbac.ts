@@ -273,8 +273,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'CUSTOMERS',
     iconName: 'Users',
     items: [
-      { id: 'customers-all', label: 'All Customers', requiredPermissions: ['customers:read'], phase: 'G' },
-      { id: 'customers-profiles', label: 'Customer Profiles', requiredPermissions: ['customers:pii'], phase: 'G' },
+      { id: 'customers-all', label: 'All Customers', requiredPermissions: ['customers:read'], phase: 'A' },
+      { id: 'customers-profiles', label: 'Customer Profiles', requiredPermissions: ['customers:pii'], phase: 'A' },
       { id: 'customers-wishlist', label: 'Wishlist Analytics', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
       { id: 'customers-activity', label: 'Customer Activity', requiredPermissions: ['analytics:behaviour'], phase: 'A' },
     ],

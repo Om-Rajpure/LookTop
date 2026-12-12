@@ -104,6 +104,12 @@ export async function getCustomerWishlist(customerId: string): Promise<StoredWis
   return normalizeRecords(store[customerId] ?? []);
 }
 
+export async function listAllCustomerWishlistsForAdmin(): Promise<
+  Record<string, StoredWishlistRecord[]>
+> {
+  return await readStore();
+}
+
 export async function addCustomerWishlistItem(
   customerId: string,
   productId: string,
