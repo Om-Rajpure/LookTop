@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { adminFetch } from '@/lib/admin-client';
+import type { AdminRole } from '@/lib/admin-rbac';
 import type {
   CodPolicyConfig,
   LookTopOrder,
@@ -24,7 +26,8 @@ import {
 
 interface PaymentManagementPanelProps {
   staffEmail: string;
-  staffRole: 'ADMIN' | 'OPERATIONS' | 'SUPPORT';
+  staffRole: AdminRole;
+  onRequireStepUp?: () => void;
 }
 
 interface AdminPaymentsData {
@@ -38,6 +41,7 @@ interface AdminPaymentsData {
 export default function PaymentManagementPanel({
   staffEmail,
   staffRole,
+  onRequireStepUp,
 }: PaymentManagementPanelProps) {
   const [data, setData] = useState<AdminPaymentsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,23 +75,20 @@ export default function PaymentManagementPanel({
     returnedShipmentHandling: '',
   });
 
-  const authHeaders = useCallback(
-    () => ({
-      'Content-Type': 'application/json',
-      'x-looktop-staff-email': staffEmail,
-      'x-looktop-staff-role': staffRole,
-    }),
-    [staffEmail, staffRole]
-  );
+  const canAccessPayments =
+    staffRole === 'ADMIN' ||
+    staffRole === 'OPERATIONS' ||
+    staffRole === 'DELIVERY_MANAGER';
 
   const loadPayments = useCallback(async () => {
+    if (!canAccessPayments) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/admin/looktop/payments', {
-        headers: authHeaders(),
-        cache: 'no-store',
-      });
+      const res = await adminFetch('/api/admin/looktop/payments');
       const payload = await res.json();
       if (!res.ok) {
         setErrorMsg(
@@ -114,7 +115,7 @@ export default function PaymentManagementPanel({
     } finally {
       setLoading(false);
     }
-  }, [authHeaders]);
+  }, [canAccessPayments]);
 
   useEffect(() => {
     loadPayments();
@@ -129,13 +130,15 @@ export default function PaymentManagementPanel({
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await fetch(url, {
+      const res = await adminFetch(url, {
         method,
-        headers: authHeaders(),
         body: JSON.stringify(body),
       });
       const payload = await res.json();
       if (!res.ok) {
+        if (payload?.error?.code === 'STEP_UP_REQUIRED' && onRequireStepUp) {
+          onRequireStepUp();
+        }
         setErrorMsg(payload?.error?.message || 'Action failed.');
         return;
       }
@@ -146,16 +149,17 @@ export default function PaymentManagementPanel({
     }
   };
 
-  if (staffRole === 'SUPPORT') {
+  if (!canAccessPayments) {
     return (
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+      <div className="bg-amber-950/35 border border-amber-700/60 rounded-2xl p-5 text-xs text-amber-200 flex items-start gap-3">
+        <ShieldAlert className="w-5 h-5 text-looktop-orange shrink-0 mt-0.5" />
         <div>
-          <p className="font-bold">Payment Administration Restricted</p>
+          <p className="font-bold text-white">Payment Administration Restricted</p>
           <p className="mt-1">
-            The active role (<strong>SUPPORT</strong>) is not permitted to verify, reject, or
-            modify financial payment records. Switch to <strong>Admin</strong> (or{' '}
-            <strong>Operations</strong> for delivery COD collection) to manage payments.
+            The active role (<strong>{staffRole}</strong>) is not permitted to view or modify
+            financial payment records. Only authorized <strong>Admin</strong> (for verification,
+            refunds &amp; policy) or <strong>Operations / Delivery Manager</strong> (for delivery
+            COD collection) roles may access payment controls.
           </p>
         </div>
       </div>

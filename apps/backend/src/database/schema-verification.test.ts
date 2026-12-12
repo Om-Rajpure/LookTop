@@ -106,3 +106,30 @@ test('Migration 004_looktop_payments_and_cod.sql defines order, payment request,
   assert.ok(sql.includes('verified_utr VARCHAR(64) UNIQUE'));
   assert.ok(sql.includes('uq_payment_req_submitted_utr'));
 });
+
+test('Migration 005_looktop_admin_rbac_and_audit.sql defines staff, sessions, throttling, and immutable audit log tables', () => {
+  const possiblePaths = [
+    path.join(__dirname, 'migrations', '005_looktop_admin_rbac_and_audit.sql'),
+    path.join(__dirname, '..', '..', 'src', 'database', 'migrations', '005_looktop_admin_rbac_and_audit.sql'),
+    path.resolve(process.cwd(), 'src', 'database', 'migrations', '005_looktop_admin_rbac_and_audit.sql'),
+    path.resolve(process.cwd(), 'apps', 'backend', 'src', 'database', 'migrations', '005_looktop_admin_rbac_and_audit.sql'),
+  ];
+  const migrationPath = possiblePaths.find((p) => fs.existsSync(p));
+  assert.ok(migrationPath, 'Migration 005 file must exist');
+
+  const sql = fs.readFileSync(migrationPath, 'utf-8');
+  for (const table of [
+    'looktop_staff_account',
+    'looktop_admin_session',
+    'looktop_admin_login_attempt',
+    'looktop_admin_audit_log',
+  ]) {
+    assert.ok(
+      sql.includes(`CREATE TABLE IF NOT EXISTS ${table}`),
+      `Table ${table} must be defined in migration 005`
+    );
+  }
+  for (const role of ['ADMIN', 'OPERATIONS', 'SUPPORT', 'INVENTORY_MANAGER', 'DELIVERY_MANAGER']) {
+    assert.ok(sql.includes(`'${role}'`), `Role ${role} must be supported`);
+  }
+});

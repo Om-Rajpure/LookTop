@@ -28,9 +28,6 @@ export default function Header() {
           <span>Complimentary Express Shipping on Orders Above ₹999</span>
         </div>
         <div className="flex items-center space-x-4 text-[11px] text-stone-300">
-          <Link href="/dashboard" className="hover:text-looktop-orange transition-colors">
-            Staff Dashboard
-          </Link>
           <Link href="/track" className="hover:text-looktop-orange transition-colors">
             Track Order
           </Link>
@@ -170,11 +167,11 @@ export default function Header() {
                 Track Your Order
               </Link>
               <Link
-                href="/dashboard"
+                href="/collections/watches"
                 onClick={() => setMobileMenuOpen(false)}
                 className="text-stone-300 hover:text-looktop-orange"
               >
-                Staff Portal
+                Explore All
               </Link>
             </div>
           </div>

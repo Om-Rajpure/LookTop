@@ -2,9 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { Manrope, Inter, Playfair_Display } from 'next/font/google';
 import './globals.css';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
-import MobileBottomNav from '@/components/layout/MobileBottomNav';
+import StorefrontShell from '@/components/layout/StorefrontShell';
 import { CartProvider } from '@/context/CartContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 
@@ -98,10 +96,7 @@ export default function RootLayout({
         </Script>
         <WishlistProvider>
           <CartProvider>
-            <Header />
-            <main className="flex-1 pb-20 md:pb-0">{children}</main>
-            <Footer />
-            <MobileBottomNav />
+            <StorefrontShell>{children}</StorefrontShell>
           </CartProvider>
         </WishlistProvider>
       </body>

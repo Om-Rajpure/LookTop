@@ -131,11 +131,6 @@ export default function Footer() {
                   Frequently Asked Questions
                 </Link>
               </li>
-              <li>
-                <Link href="/dashboard" className="text-looktop-champagne hover:underline">
-                  Staff Unified Dashboard
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -159,12 +154,19 @@ export default function Footer() {
       {/* Bottom Copyright & Disclaimer */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 border-t border-looktop-slate/20 text-center sm:flex sm:justify-between sm:items-center text-[11px] text-looktop-slate">
         <p>© 2026 LookTop Retail Pvt. Ltd. All rights reserved.</p>
-        <div className="flex justify-center space-x-6 mt-4 sm:mt-0">
+        <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-2 mt-4 sm:mt-0">
           <Link href="/privacy-policy" className="hover:text-looktop-ivory transition-colors">
             Privacy Policy (DPDP 2023)
           </Link>
           <Link href="/terms" className="hover:text-looktop-ivory transition-colors">
             Terms of Service
+          </Link>
+          <Link
+            href="/admin"
+            data-testid="footer-staff-access-link"
+            className="text-stone-600 hover:text-stone-400 transition-colors"
+          >
+            Staff Access
           </Link>
         </div>
       </div>

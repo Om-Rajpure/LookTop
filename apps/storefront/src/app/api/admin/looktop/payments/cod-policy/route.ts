@@ -5,7 +5,10 @@ import {
 } from '@/lib/payment-engine';
 
 export async function PUT(request: Request) {
-  const auth = authorizeStaffRequest(request, ['ADMIN']);
+  const auth = await authorizeStaffRequest(request, {
+    requiredPermission: 'payments:policy',
+    requireStepUp: true,
+  });
   if (!auth.authorized) {
     return NextResponse.json(
       { error: { code: auth.code, message: auth.message } },

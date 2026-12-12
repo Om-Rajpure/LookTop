@@ -5,7 +5,10 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ orderId: string }> }
 ) {
-  const auth = authorizeStaffRequest(request, ['ADMIN']);
+  const auth = await authorizeStaffRequest(request, {
+    requiredPermission: 'payments:refund',
+    requireStepUp: true,
+  });
   if (!auth.authorized) {
     return NextResponse.json(
       { error: { code: auth.code, message: auth.message } },

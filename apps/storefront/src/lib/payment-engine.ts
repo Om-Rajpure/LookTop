@@ -8,7 +8,6 @@ import {
   type OrderStatus,
   type PaymentMethod,
   type PaymentStatus,
-  type StaffRole,
 } from '@looktop/config';
 import { validateCartItemsServerSide, type ValidatedLineItem } from '@/lib/catalog';
 import {
@@ -16,7 +15,8 @@ import {
   getPublicBeneficiarySummaryFromConfig,
   type CentralizedPaymentConfig,
 } from '@/lib/payment-config';
-import { STAFF_PERSONAS } from '@/lib/staff-personas';
+import { authorizeAdminRequest } from '@/lib/admin-auth';
+import type { AdminPermission, AdminRole } from '@/lib/admin-rbac';
 
 export type VerificationSource =
   | 'WEBHOOK'
@@ -1552,67 +1552,41 @@ export async function listAllAdminPaymentRecords() {
   }));
 }
 
-export function authorizeStaffRequest(
+export async function authorizeStaffRequest(
   request: Request,
-  allowedRoles: StaffRole[]
-): {
-  authorized: true;
-  staffId: string;
-  staffEmail: string;
-  activeRole: StaffRole;
-} | {
-  authorized: false;
-  status: number;
-  code: string;
-  message: string;
-} {
-  const staffEmail = request.headers.get('x-looktop-staff-email')?.trim().toLowerCase() ?? '';
-  const requestedRole = request.headers.get('x-looktop-staff-role')?.trim().toUpperCase() as
-    | StaffRole
-    | undefined;
-
-  if (!staffEmail || !requestedRole) {
-    return {
-      authorized: false,
-      status: 401,
-      code: 'STAFF_AUTH_REQUIRED',
-      message: 'Staff authentication headers are required.',
-    };
-  }
-
-  const staff = STAFF_PERSONAS.find((p) => p.email.toLowerCase() === staffEmail);
-  if (!staff || !staff.isActive) {
-    return {
-      authorized: false,
-      status: 401,
-      code: 'UNKNOWN_STAFF',
-      message: 'Staff account not recognized.',
-    };
-  }
-
-  if (!staff.assignedRoles.includes(requestedRole)) {
-    return {
-      authorized: false,
-      status: 403,
-      code: 'ROLE_NOT_ASSIGNED',
-      message: `Role ${requestedRole} is not assigned to ${staff.email}.`,
-    };
-  }
-
-  if (!allowedRoles.includes(requestedRole)) {
-    return {
-      authorized: false,
-      status: 403,
-      code: 'INSUFFICIENT_ROLE_PERMISSIONS',
-      message: `Action requires ${allowedRoles.join(' or ')} role; current role is ${requestedRole}.`,
-    };
+  options:
+    | AdminRole[]
+    | {
+        allowedRoles?: AdminRole[];
+        requiredPermission?: AdminPermission;
+        requireStepUp?: boolean;
+        confirmPassword?: string;
+      }
+): Promise<
+  | {
+      authorized: true;
+      staffId: string;
+      staffEmail: string;
+      activeRole: AdminRole;
+    }
+  | {
+      authorized: false;
+      status: number;
+      code: string;
+      message: string;
+    }
+> {
+  const opts = Array.isArray(options) ? { allowedRoles: options } : options;
+  const auth = await authorizeAdminRequest(request, opts);
+  if (!auth.authorized) {
+    return auth;
   }
 
   return {
     authorized: true,
-    staffId: staff.id,
-    staffEmail: staff.email,
-    activeRole: requestedRole,
+    staffId: auth.context.staffId,
+    staffEmail: auth.context.email,
+    activeRole: auth.context.activeRole,
   };
 }
 

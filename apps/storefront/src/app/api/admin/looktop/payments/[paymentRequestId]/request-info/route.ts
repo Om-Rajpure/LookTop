@@ -8,7 +8,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ paymentRequestId: string }> }
 ) {
-  const auth = authorizeStaffRequest(request, ['ADMIN']);
+  const auth = await authorizeStaffRequest(request, {
+    requiredPermission: 'payments:verify',
+  });
   if (!auth.authorized) {
     return NextResponse.json(
       { error: { code: auth.code, message: auth.message } },

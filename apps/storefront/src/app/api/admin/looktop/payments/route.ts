@@ -5,7 +5,9 @@ import {
 } from '@/lib/payment-engine';
 
 export async function GET(request: Request) {
-  const auth = authorizeStaffRequest(request, ['ADMIN', 'OPERATIONS']);
+  const auth = await authorizeStaffRequest(request, {
+    requiredPermission: 'payments:read',
+  });
   if (!auth.authorized) {
     return NextResponse.json(
       { error: { code: auth.code, message: auth.message } },

@@ -12,8 +12,8 @@ export default function MobileBottomNav() {
   const { itemCount } = useCart();
   const { count: wishlistCount } = useWishlist();
 
-  // Hide mobile bottom navigation on the internal unified dashboard routes
-  if (pathname.startsWith('/dashboard')) {
+  // Hide mobile bottom navigation on internal admin & dashboard routes
+  if (pathname.startsWith('/admin') || pathname.startsWith('/dashboard')) {
     return null;
   }
 
