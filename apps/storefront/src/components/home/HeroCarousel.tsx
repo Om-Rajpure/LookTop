@@ -9,9 +9,13 @@ const AUTO_PLAY_INTERVAL_MS = 3000;
 
 interface HeroCarouselProps {
   slides?: HeroSlide[];
+  autoScrollMs?: number;
 }
 
-export default function HeroCarousel({ slides = HERO_SLIDES }: HeroCarouselProps) {
+export default function HeroCarousel({
+  slides = HERO_SLIDES,
+  autoScrollMs = AUTO_PLAY_INTERVAL_MS,
+}: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isTouching, setIsTouching] = useState(false);
@@ -86,12 +90,13 @@ export default function HeroCarousel({ slides = HERO_SLIDES }: HeroCarouselProps
 
   useEffect(() => {
     if (isPaused) return;
+    const intervalMs = Math.max(1500, autoScrollMs || AUTO_PLAY_INTERVAL_MS);
     const timer = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slideCount);
-    }, AUTO_PLAY_INTERVAL_MS);
+    }, intervalMs);
 
     return () => clearInterval(timer);
-  }, [isPaused, slideCount, activeIndex]);
+  }, [isPaused, slideCount, activeIndex, autoScrollMs]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (touchResumeTimerRef.current) {

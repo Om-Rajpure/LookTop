@@ -15,6 +15,7 @@ import {
 } from '@/lib/admin-rbac';
 import PaymentManagementPanel from '@/components/dashboard/PaymentManagementPanel';
 import ProductManagementPanel from '@/components/admin/ProductManagementPanel';
+import StoreManagementPanel from '@/components/admin/StoreManagementPanel';
 import {
   AuditLogsPanel,
   RoleAccessMatrixPanel,
@@ -814,11 +815,39 @@ export default function AdminWorkspace({
             />
           )}
 
-          {/* 8. REMAINING MODULES (PHASE C–G ROLLOUT) */}
+          {/* 7C. STORE & HOMEPAGE MANAGEMENT (PHASE C) */}
+          {activeNavId.startsWith('store-') && (
+            <StoreManagementPanel
+              section={
+                activeNavId === 'store-hero'
+                  ? 'hero'
+                  : activeNavId === 'store-trending'
+                  ? 'trending'
+                  : activeNavId === 'store-new-arrivals'
+                  ? 'new-arrivals'
+                  : activeNavId === 'store-nav'
+                  ? 'nav'
+                  : activeNavId === 'store-content'
+                  ? 'content'
+                  : activeNavId === 'store-shipping'
+                  ? 'shipping'
+                  : activeNavId === 'store-returns'
+                  ? 'returns'
+                  : activeNavId === 'store-contact'
+                  ? 'contact'
+                  : 'homepage'
+              }
+              canWriteCms={roleHasPermission(staff.activeRole, 'store:cms')}
+              canWriteSettings={roleHasPermission(staff.activeRole, 'store:settings')}
+            />
+          )}
+
+          {/* 8. REMAINING MODULES (PHASE D–G ROLLOUT) */}
           {activeNavId !== 'overview-dashboard' &&
             activeNavId !== 'overview-notifications' &&
             !isPaymentsRoute &&
             !activeNavId.startsWith('catalogue-') &&
+            !activeNavId.startsWith('store-') &&
             activeNavId !== 'system-staff' &&
             activeNavId !== 'system-matrix' &&
             activeNavId !== 'system-audit' &&

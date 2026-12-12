@@ -1,20 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import type { TrendingCollectionConfig } from '@/lib/cms-store';
 
-interface TrendingCollectionCard {
-  id: string;
-  eyebrow: string;
-  title: string;
-  description: string;
-  ctaLabel: string;
-  href: string;
-  image: string;
-  imageAlt: string;
-  objectPosition: string;
-}
+type TrendingCollectionCard = TrendingCollectionConfig;
 
-const TRENDING_COLLECTIONS: TrendingCollectionCard[] = [
+const DEFAULT_TRENDING_COLLECTIONS: TrendingCollectionCard[] = [
   {
     id: 'everyday-essentials',
     eyebrow: 'CURATED FOR YOU',
@@ -53,7 +44,11 @@ const TRENDING_COLLECTIONS: TrendingCollectionCard[] = [
   },
 ];
 
-export default function TrendingCollections() {
+export default function TrendingCollections({
+  collections = DEFAULT_TRENDING_COLLECTIONS,
+}: {
+  collections?: TrendingCollectionCard[];
+}) {
   return (
     <section className="space-y-3 pt-2" aria-label="Trending Collections">
       <div className="flex items-center justify-between">
@@ -73,7 +68,7 @@ export default function TrendingCollections() {
 
       {/* Desktop: 3 equal cards in a single row | Mobile: smooth swipeable horizontal cards */}
       <div className="flex md:grid md:grid-cols-3 gap-3.5 md:gap-5 overflow-x-auto pb-2 md:pb-0 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TRENDING_COLLECTIONS.map((col) => (
+        {collections.map((col) => (
           <Link
             key={col.id}
             href={col.href}

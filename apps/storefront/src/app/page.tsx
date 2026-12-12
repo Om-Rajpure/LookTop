@@ -1,15 +1,16 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import HeroCarousel from '@/components/home/HeroCarousel';
 import PromoBanner from '@/components/home/PromoBanner';
 import TrendingCollections from '@/components/home/TrendingCollections';
 import { STOREFRONT_CATEGORIES } from '@/data/categories';
-import { FEATURED_PRODUCTS } from '@/data/products';
+import { FEATURED_PRODUCTS, type LookTopProduct } from '@/data/products';
 import WishlistButton from '@/components/wishlist/WishlistButton';
 import { computeDiscountPercent } from '@/lib/catalog';
+import type { StoreCmsConfig } from '@/lib/cms-store';
 import {
   ShieldCheck,
   CreditCard,
@@ -19,21 +20,63 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const bestSellers = FEATURED_PRODUCTS.filter((p) => p.categoryHandle === 'watches').slice(0, 3);
-  const newArrivals = [
-    FEATURED_PRODUCTS.find((p) => p.id === 'prod_sunglasses_01'),
-    FEATURED_PRODUCTS.find((p) => p.id === 'prod_belt_01'),
-    FEATURED_PRODUCTS.find((p) => p.id === 'prod_hoodie_01'),
-    FEATURED_PRODUCTS.find((p) => p.id === 'prod_purse_01'),
-  ].filter((p): p is (typeof FEATURED_PRODUCTS)[number] => Boolean(p));
+  const [products, setProducts] = useState<LookTopProduct[]>(FEATURED_PRODUCTS);
+  const [cms, setCms] = useState<StoreCmsConfig | null>(null);
+
+  useEffect(() => {
+    fetch('/api/store/catalog', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.products)) {
+          setProducts(data.products as LookTopProduct[]);
+        }
+      })
+      .catch(() => undefined);
+
+    fetch('/api/store/cms', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.cms) {
+          setCms(data.cms as StoreCmsConfig);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const vis = cms?.sectionVisibility;
+
+  const bestSellers =
+    cms?.bestSellerProductIds?.length
+      ? cms.bestSellerProductIds
+          .map((id) => products.find((p) => p.id === id))
+          .filter((p): p is LookTopProduct => Boolean(p))
+      : products.filter((p) => p.categoryHandle === 'watches').slice(0, 3);
+
+  const newArrivals =
+    cms?.newArrivalProductIds?.length
+      ? cms.newArrivalProductIds
+          .map((id) => products.find((p) => p.id === id))
+          .filter((p): p is LookTopProduct => Boolean(p))
+      : [
+          products.find((p) => p.id === 'prod_sunglasses_01'),
+          products.find((p) => p.id === 'prod_belt_01'),
+          products.find((p) => p.id === 'prod_hoodie_01'),
+          products.find((p) => p.id === 'prod_purse_01'),
+        ].filter((p): p is LookTopProduct => Boolean(p));
 
   return (
     <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-10">
       
       {/* 1. LUXURY HERO CAROUSEL */}
-      <HeroCarousel />
+      {vis?.heroCarousel !== false && (
+        <HeroCarousel
+          slides={cms?.heroSlides}
+          autoScrollMs={cms?.heroAutoScrollMs}
+        />
+      )}
 
       {/* 2. SIX OFFICIAL CATEGORY SHORTCUTS (6 on desktop row, clean horizontal strip on mobile) */}
+      {vis?.categoryShortcuts !== false && (
       <section aria-label="Category shortcuts">
         <div className="flex md:grid md:grid-cols-6 gap-3 sm:gap-4 overflow-x-auto pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {STOREFRONT_CATEGORIES.map((cat) => (
@@ -60,8 +103,10 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* 3. SHOP BY CATEGORY (All 6 Official Categories) */}
+      {vis?.shopByCategory !== false && (
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
@@ -110,8 +155,10 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* 4. BEST SELLERS SECTION */}
+      {vis?.bestSellers !== false && (
       <section className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center">
@@ -193,11 +240,13 @@ export default function HomePage() {
           })}
         </div>
       </section>
+      )}
 
       {/* 5. EXCLUSIVE OFFERS PROMO BANNER */}
-      <PromoBanner />
+      {vis?.promoBanner !== false && <PromoBanner config={cms?.promoBanner} />}
 
       {/* 6. NEW ARRIVALS SECTION */}
+      {vis?.newArrivals !== false && (
       <section className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center">
@@ -257,11 +306,15 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* 7. TRENDING COLLECTIONS */}
-      <TrendingCollections />
+      {vis?.trendingCollections !== false && (
+        <TrendingCollections collections={cms?.trendingCollections} />
+      )}
 
       {/* 8. WHY SHOP WITH LOOKTOP? */}
+      {vis?.trustPillars !== false && (
       <section className="pt-2">
         <div className="flex items-center mb-3">
           <span className="w-1.5 h-5 bg-looktop-orange rounded-full mr-2" />
@@ -308,6 +361,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
     </div>
   );
