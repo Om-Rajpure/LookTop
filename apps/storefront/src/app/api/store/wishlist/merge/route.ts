@@ -1,0 +1,37 @@
+import { NextResponse } from 'next/server';
+import { getAuthenticatedCustomerSession } from '@/lib/customer-session';
+import { mergeCustomerWishlistItems } from '@/lib/wishlist-store';
+
+export async function POST(request: Request) {
+  const session = await getAuthenticatedCustomerSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Sign in required.' } },
+      { status: 401 }
+    );
+  }
+
+  let body: { items?: Array<{ product_id: string; variant_id?: string }> };
+  try {
+    body = (await request.json()) as {
+      items?: Array<{ product_id: string; variant_id?: string }>;
+    };
+  } catch {
+    return NextResponse.json(
+      { error: { code: 'INVALID_JSON', message: 'Invalid JSON payload.' } },
+      { status: 400 }
+    );
+  }
+
+  const items = await mergeCustomerWishlistItems(
+    session.customerId,
+    Array.isArray(body.items)
+      ? body.items.map((item) => ({
+          productId: item.product_id,
+          variantId: item.variant_id,
+        }))
+      : []
+  );
+
+  return NextResponse.json({ customer_id: session.customerId, items });
+}

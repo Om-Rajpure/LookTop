@@ -5,12 +5,14 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { CATEGORIES } from '@looktop/config';
 import { useCart } from '@/context/CartContext';
+import { useWishlist } from '@/context/WishlistContext';
 import { Search, ShoppingBag, Heart, User, Menu, X, ShieldCheck } from 'lucide-react';
 import CartDrawer from './CartDrawer';
 import SearchDrawer from './SearchDrawer';
 
 export default function Header() {
-  const { itemCount, setIsCartOpen } = useCart();
+  const { itemCount } = useCart();
+  const { count: wishlistCount } = useWishlist();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -99,13 +101,18 @@ export default function Header() {
             <Link
               href="/wishlist"
               className="flex p-1.5 sm:p-2 text-white hover:text-looktop-orange transition-colors min-h-[40px] min-w-[40px] items-center justify-center relative"
-              aria-label="Wishlist"
+              aria-label={`Wishlist containing ${wishlistCount} saved items`}
             >
               <div className="relative">
                 <Heart className="w-5 h-5" strokeWidth={1.8} />
-                <span className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-                  3
-                </span>
+                {wishlistCount > 0 && (
+                  <span
+                    data-testid="navbar-wishlist-count"
+                    className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs"
+                  >
+                    {wishlistCount}
+                  </span>
+                )}
               </div>
             </Link>
 
@@ -122,7 +129,7 @@ export default function Header() {
             <Link
               href="/cart"
               className="p-1.5 sm:p-2 text-white hover:text-looktop-orange transition-colors relative min-h-[40px] min-w-[40px] flex items-center justify-center"
-              aria-label={`Cart containing ${itemCount || 2} items`}
+              aria-label={`Cart containing ${itemCount} items`}
             >
               <div className="relative">
                 <ShoppingBag className="w-5 h-5" strokeWidth={1.8} />

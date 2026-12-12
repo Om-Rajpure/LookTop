@@ -7,6 +7,7 @@ import { CodVerification } from './models/cod-verification';
 import { ConsentLedger } from './models/consent-ledger';
 import { RiskFlag } from './models/risk-flag';
 import { ProductAttributeValue } from './models/product-attribute-value';
+import { CustomerWishlist } from './models/customer-wishlist';
 import crypto from 'node:crypto';
 
 export class LookTopModuleService extends MedusaService({
@@ -18,6 +19,7 @@ export class LookTopModuleService extends MedusaService({
   ConsentLedger,
   RiskFlag,
   ProductAttributeValue,
+  CustomerWishlist,
 }) {
   /**
    * Create or retrieve checkout intent for a cart with a 15-minute TTL reservation window

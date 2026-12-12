@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, LayoutGrid, Heart, ShoppingBag, User } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { useWishlist } from '@/context/WishlistContext';
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
   const { itemCount } = useCart();
+  const { count: wishlistCount } = useWishlist();
 
   // Hide mobile bottom navigation on the internal unified dashboard routes
   if (pathname.startsWith('/dashboard')) {
@@ -40,7 +42,17 @@ export default function MobileBottomNav() {
                 isActive ? 'text-looktop-orange font-bold' : 'text-stone-300 hover:text-white'
               }`}
             >
-              <Icon className="w-5 h-5 mb-0.5" strokeWidth={isActive ? 2.4 : 1.8} />
+              <div className="relative">
+                <Icon className="w-5 h-5 mb-0.5" strokeWidth={isActive ? 2.4 : 1.8} />
+                {link.label === 'Wishlist' && wishlistCount > 0 && (
+                  <span
+                    data-testid="mobile-wishlist-count"
+                    className="absolute -top-1.5 -right-2 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs"
+                  >
+                    {wishlistCount}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] tracking-tight">{link.label}</span>
               {isActive && (
                 <span className="w-7 h-0.5 bg-looktop-orange rounded-full mt-0.5" />

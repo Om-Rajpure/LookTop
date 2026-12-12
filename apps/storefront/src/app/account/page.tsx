@@ -1,28 +1,54 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useWishlist } from '@/context/WishlistContext';
+import { useCart } from '@/context/CartContext';
 import {
   Menu,
   Search,
   ShoppingBag,
-  Pencil,
   Package,
   Heart,
-  Star,
   Coins,
   ChevronRight,
   MapPin,
   CreditCard,
-  Bell,
-  Settings,
   Headphones,
   Mail,
-  Phone,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function MyAccountPage() {
+  const {
+    count: wishlistCount,
+    customer,
+    isLoading,
+    loginCustomer,
+    logoutCustomer,
+  } = useWishlist();
+  const { itemCount } = useCart();
+
+  const [emailInput, setEmailInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    const res = await loginCustomer(emailInput, nameInput);
+    if (!res.ok) {
+      setAuthError(res.error || 'Unable to sign in.');
+    } else {
+      setEmailInput('');
+      setNameInput('');
+    }
+  };
+
   const menuItems = [
     {
       title: 'My Orders',
@@ -32,7 +58,7 @@ export default function MyAccountPage() {
     },
     {
       title: 'My Wishlist',
-      subtitle: 'Your saved products',
+      subtitle: `${wishlistCount} saved ${wishlistCount === 1 ? 'piece' : 'pieces'}`,
       icon: Heart,
       href: '/wishlist',
     },
@@ -49,35 +75,16 @@ export default function MyAccountPage() {
       href: '/checkout',
     },
     {
-      title: 'LookTop Coins',
-      subtitle: 'View balance and earn more coins',
-      icon: Coins,
-      href: '#',
-    },
-    {
-      title: 'Notifications',
-      subtitle: 'Order, offers and account alerts',
-      icon: Bell,
-      href: '#',
-    },
-    {
-      title: 'Account Settings',
-      subtitle: 'Privacy, security and app preferences',
-      icon: Settings,
-      href: '#',
-    },
-    {
       title: 'Help & Support',
-      subtitle: 'Get help, raise a request or chat with us',
+      subtitle: 'Get help, raise a return or exchange request',
       icon: Headphones,
-      href: '/return',
+      href: '/returns',
     },
   ];
 
   return (
     <div className="min-h-screen bg-black text-white pb-28 md:pb-20 max-w-2xl mx-auto px-3 sm:px-6 space-y-4">
-      
-      {/* Top Header Row with Menu, Logo, Search & Cart */}
+      {/* Top Header Row */}
       <div className="pt-2 sm:pt-4 flex items-center justify-between">
         <Link
           href="/"
@@ -98,158 +105,163 @@ export default function MyAccountPage() {
         </div>
 
         <div className="flex items-center space-x-2">
-          <button
-            type="button"
+          <Link
+            href="/collections"
             className="p-1.5 text-white hover:text-looktop-orange min-h-[40px] min-w-[40px] flex items-center justify-center"
-            aria-label="Search"
+            aria-label="Browse collections"
           >
             <Search className="w-5 h-5" />
-          </button>
+          </Link>
           <Link
             href="/cart"
             className="p-1.5 text-white hover:text-looktop-orange relative min-h-[40px] min-w-[40px] flex items-center justify-center"
             aria-label="Cart"
           >
             <ShoppingBag className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-              0
-            </span>
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-looktop-orange text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                {itemCount}
+              </span>
+            )}
           </Link>
         </div>
       </div>
 
-      {/* Page Title */}
-      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-        My Account
-      </h1>
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">My Account</h1>
 
-      {/* White Sheet Container (Matching my account.jpeg) */}
       <div className="bg-white rounded-3xl p-4 sm:p-6 text-black space-y-6 shadow-2xl">
-        
-        {/* User Profile Card */}
-        <div className="bg-[#FFF8F2] border border-orange-200/80 rounded-2xl p-4 flex items-center justify-between">
-          <div className="flex items-center space-x-3.5">
-            {/* Avatar with edit badge */}
-            <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-looktop-orange shadow-md shrink-0">
-              <Image
-                src="/images/extracted/avatar-om.png"
-                alt="Om Rajpure Profile"
-                fill
-                className="object-cover"
-              />
-            </div>
-
-            <div className="space-y-0.5">
-              <h2 className="text-base sm:text-lg font-extrabold text-black">
-                Om Rajpure
-              </h2>
-              <div className="flex items-center gap-1.5 text-xs text-stone-600">
-                <Mail className="w-3.5 h-3.5 text-stone-400" />
-                <span>omrajpure@gmail.com</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-stone-600">
-                <Phone className="w-3.5 h-3.5 text-stone-400" />
-                <span>+91 98765 43210</span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="border border-stone-300 hover:border-black rounded-full px-3 py-1.5 text-xs font-semibold text-black flex items-center gap-1 transition-colors"
+        {/* Authenticated Customer Profile OR Sign-In Form */}
+        {customer ? (
+          <div
+            data-testid="account-authenticated-card"
+            className="bg-[#FFF8F2] border border-orange-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
-            <Pencil className="w-3 h-3 text-stone-500" />
-            <span>Edit Profile</span>
-            <ChevronRight className="w-3 h-3 text-stone-400" />
-          </button>
-        </div>
+            <div className="flex items-center space-x-3.5 min-w-0">
+              <div className="w-14 h-14 rounded-full bg-looktop-orange text-white font-display font-extrabold text-xl flex items-center justify-center shrink-0 shadow-md">
+                {customer.name.slice(0, 1).toUpperCase()}
+              </div>
 
-        {/* 4 Stat Tiles */}
-        <div className="grid grid-cols-4 gap-2">
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-2.5 flex flex-col items-center text-center space-y-1">
-            <Package className="w-5 h-5 text-looktop-orange" />
-            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
-              12
-            </span>
-            <span className="text-[10px] text-stone-500 font-medium">Orders</span>
-          </div>
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-base sm:text-lg font-extrabold text-black truncate">
+                    {customer.name}
+                  </h2>
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-stone-600 truncate">
+                  <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                  <span className="truncate">{customer.email}</span>
+                </div>
+                <p className="text-[11px] text-emerald-700 font-semibold">
+                  Wishlist synced to your LookTop account
+                </p>
+              </div>
+            </div>
 
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-2.5 flex flex-col items-center text-center space-y-1">
-            <Heart className="w-5 h-5 text-looktop-orange" />
-            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
-              18
-            </span>
-            <span className="text-[10px] text-stone-500 font-medium">Wishlist</span>
-          </div>
-
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-2.5 flex flex-col items-center text-center space-y-1">
-            <Star className="w-5 h-5 text-looktop-orange" />
-            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
-              6
-            </span>
-            <span className="text-[10px] text-stone-500 font-medium">Reviews</span>
-          </div>
-
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-2.5 flex flex-col items-center text-center space-y-1">
-            <Coins className="w-5 h-5 text-looktop-orange" />
-            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
-              750
-            </span>
-            <span className="text-[10px] text-stone-500 font-medium leading-tight">
-              LookTop Coins
-            </span>
-          </div>
-        </div>
-
-        {/* My Orders Active Card */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs sm:text-sm font-bold text-black tracking-tight">
-              My Orders
-            </h3>
-            <Link
-              href="/track"
-              className="text-xs font-semibold text-stone-600 hover:text-black flex items-center gap-0.5"
+            <button
+              type="button"
+              onClick={logoutCustomer}
+              disabled={isLoading}
+              className="border border-stone-300 hover:border-red-500 hover:text-red-600 rounded-full px-4 py-2 text-xs font-bold text-black flex items-center justify-center gap-1.5 transition-colors shrink-0"
             >
-              <span>View All Orders</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
           </div>
+        ) : (
+          <div
+            data-testid="account-login-card"
+            className="bg-[#FFF8F2] border border-orange-200/80 rounded-2xl p-4 sm:p-5 space-y-3.5"
+          >
+            <div className="space-y-1">
+              <h2 className="text-sm sm:text-base font-extrabold text-black">
+                Sign in to LookTop
+              </h2>
+              <p className="text-xs text-stone-600">
+                Sign in to sync your saved wishlist items across sessions and devices. Any guest
+                items you saved will be merged automatically.
+              </p>
+            </div>
+
+            {authError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-2.5 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLoginSubmit} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="Email address (e.g. aarav@example.in)"
+                  aria-label="Email address"
+                  className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-white focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="Your name (optional)"
+                  aria-label="Full name"
+                  className="w-full border border-stone-300 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-white focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>{isLoading ? 'Signing in...' : 'Sign In & Sync Wishlist'}</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-3 gap-2.5">
+          <Link
+            href="/wishlist"
+            className="bg-stone-50 hover:border-looktop-orange border border-stone-200 rounded-2xl p-3 flex flex-col items-center text-center space-y-1 transition-colors"
+          >
+            <Heart className="w-5 h-5 text-looktop-orange" />
+            <span
+              data-testid="account-wishlist-count"
+              className="text-base sm:text-lg font-extrabold text-black leading-none"
+            >
+              {wishlistCount}
+            </span>
+            <span className="text-[11px] text-stone-500 font-medium">Wishlist</span>
+          </Link>
+
+          <Link
+            href="/cart"
+            className="bg-stone-50 hover:border-looktop-orange border border-stone-200 rounded-2xl p-3 flex flex-col items-center text-center space-y-1 transition-colors"
+          >
+            <ShoppingBag className="w-5 h-5 text-looktop-orange" />
+            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
+              {itemCount}
+            </span>
+            <span className="text-[11px] text-stone-500 font-medium">In Bag</span>
+          </Link>
 
           <Link
             href="/track"
-            className="border border-stone-200 rounded-2xl p-3.5 flex items-center justify-between bg-stone-50/60 hover:border-looktop-orange transition-colors block"
+            className="bg-stone-50 hover:border-looktop-orange border border-stone-200 rounded-2xl p-3 flex flex-col items-center text-center space-y-1 transition-colors"
           >
-            <div className="flex items-center space-x-3">
-              <div className="relative w-12 h-12 rounded-xl border border-stone-200 bg-white overflow-hidden shrink-0">
-                <Image
-                  src="/images/extracted/cart-item-watch.png"
-                  alt="Watch"
-                  fill
-                  className="object-contain"
-                />
-              </div>
-
-              <div className="space-y-0.5">
-                <p className="text-xs font-bold text-black">Order #LL12873946</p>
-                <p className="text-[11px] text-stone-500">3 Items • ₹15,997</p>
-                <div className="flex items-center gap-1.5 pt-0.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-xs font-bold text-emerald-600">
-                    Out for Delivery
-                  </span>
-                  <span className="text-[10px] text-stone-500">
-                    Arriving Today by 10:00 PM
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <ChevronRight className="w-4 h-4 text-stone-400" />
+            <Coins className="w-5 h-5 text-looktop-orange" />
+            <span className="text-base sm:text-lg font-extrabold text-black leading-none">
+              Track
+            </span>
+            <span className="text-[11px] text-stone-500 font-medium">Orders</span>
           </Link>
         </div>
 
-        {/* 8 Menu Rows */}
+        {/* Account Menu Rows */}
         <div className="divide-y divide-stone-100 border-t border-stone-100">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -275,9 +287,7 @@ export default function MyAccountPage() {
             );
           })}
         </div>
-
       </div>
-
     </div>
   );
 }

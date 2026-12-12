@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Heart, Star, ArrowRight } from 'lucide-react';
+import { Star, ArrowRight } from 'lucide-react';
 import type { LookTopProduct } from '@/data/products';
 import { computeDiscountPercent } from '@/lib/catalog';
+import WishlistButton from '@/components/wishlist/WishlistButton';
 
 interface SimilarProductsProps {
   products: LookTopProduct[];
@@ -18,17 +19,9 @@ export default function SimilarProducts({
   categoryName,
   categoryHandle,
 }: SimilarProductsProps) {
-  const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
-
   if (!products || products.length === 0) {
     return null;
   }
-
-  const toggleWishlist = (id: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <section
@@ -86,18 +79,13 @@ export default function SimilarProducts({
                     </span>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={(e) => toggleWishlist(item.id, e)}
-                    className="icon-btn absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/70 hover:bg-black text-white hover:text-looktop-orange flex items-center justify-center transition-colors"
-                    aria-label={`Save ${item.title} to wishlist`}
-                  >
-                    <Heart
-                      className={`w-4 h-4 ${
-                        wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-white'
-                      }`}
-                    />
-                  </button>
+                  <WishlistButton
+                    productId={item.id}
+                    variantId={item.variantId}
+                    productTitle={item.title}
+                    className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/70 hover:bg-black flex items-center justify-center"
+                    inactiveIconClassName="text-white"
+                  />
 
                   <Link href={`/products/${item.handle}`} className="block w-full h-full">
                     <Image

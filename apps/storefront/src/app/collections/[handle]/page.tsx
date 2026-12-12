@@ -6,9 +6,9 @@ import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { CATEGORIES, resolveCategoryByHandle } from '@looktop/config';
 import { FEATURED_PRODUCTS } from '@/data/products';
+import WishlistButton from '@/components/wishlist/WishlistButton';
 import {
   ChevronLeft,
-  Heart,
   SlidersHorizontal,
   ChevronDown,
   Filter,
@@ -19,16 +19,9 @@ export default function CategoryProductsPage() {
   const rawHandle = (params?.handle as string) || 'watches';
   const activeCategory = resolveCategoryByHandle(rawHandle);
 
-  const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortBy, setSortBy] = useState('Popular');
-
-  const toggleWishlist = (id: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const products = useMemo(() => {
     if (!activeCategory) return [];
@@ -197,17 +190,14 @@ export default function CategoryProductsPage() {
               key={item.id}
               className="bg-white rounded-2xl p-3 sm:p-4 text-black flex flex-col justify-between shadow-lg hover:shadow-xl transition-all group relative"
             >
-              <button
-                type="button"
-                onClick={(e) => toggleWishlist(item.id, e)}
-                className="icon-btn absolute top-4 right-4 z-10 p-1.5 rounded-full bg-white/90 text-black hover:text-looktop-orange shadow-sm transition-colors"
-                aria-label="Wishlist"
-              >
-                <Heart
-                  className={`w-5 h-5 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-black'}`}
-                  strokeWidth={1.8}
-                />
-              </button>
+              <WishlistButton
+                productId={item.id}
+                variantId={item.variantId}
+                productTitle={item.title}
+                className="absolute top-4 right-4 z-10 p-1.5 rounded-full bg-white/90 hover:text-looktop-orange shadow-sm"
+                iconClassName="w-5 h-5"
+                inactiveIconClassName="text-black"
+              />
 
               <Link href={`/products/${item.handle}`} className="block relative aspect-square w-full bg-stone-50 rounded-xl overflow-hidden">
                 <Image

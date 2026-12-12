@@ -1,99 +1,31 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useCart } from '@/context/CartContext';
 import HeroCarousel from '@/components/home/HeroCarousel';
 import PromoBanner from '@/components/home/PromoBanner';
 import TrendingCollections from '@/components/home/TrendingCollections';
 import { STOREFRONT_CATEGORIES } from '@/data/categories';
+import { FEATURED_PRODUCTS } from '@/data/products';
+import WishlistButton from '@/components/wishlist/WishlistButton';
+import { computeDiscountPercent } from '@/lib/catalog';
 import {
-  Heart,
-  ArrowRight,
   ShieldCheck,
   CreditCard,
   RotateCcw,
   Truck,
   Star,
-  ChevronRight,
 } from 'lucide-react';
 
 export default function HomePage() {
-  const { addItem } = useCart();
-  const [wishlist, setWishlist] = useState<Record<string, boolean>>({});
-
-  const toggleWishlist = (id: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  // Best Sellers from Reference Mockup
-  const bestSellers = [
-    {
-      id: 'fossil-chrono',
-      title: "Fossil Chronograph Men's Watch",
-      rating: '4.8 (1.2K)',
-      price: 12999,
-      originalPrice: 16999,
-      discount: '23% OFF',
-      image: '/images/extracted/bestseller_watch_fossil.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'casio-edifice',
-      title: 'Casio Edifice Chronograph',
-      rating: '4.6 (842)',
-      price: 9999,
-      originalPrice: 12499,
-      discount: '20% OFF',
-      image: '/images/extracted/bestseller_watch_casio.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'dw-classic',
-      title: 'Daniel Wellington Classic',
-      rating: '4.7 (519)',
-      price: 11499,
-      originalPrice: 13499,
-      discount: '15% OFF',
-      image: '/images/extracted/bestseller_watch_dw.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-  ];
-
-  // New Arrivals from Reference Mockup
+  const bestSellers = FEATURED_PRODUCTS.filter((p) => p.categoryHandle === 'watches').slice(0, 3);
   const newArrivals = [
-    {
-      id: 'new-titan',
-      title: "Titan Chronograph Men's Watch",
-      price: 8999,
-      image: '/images/extracted/new_img_titan-watch.png',
-      href: '/products/heritage-minimalist-chronograph-watch',
-    },
-    {
-      id: 'new-wayfarer',
-      title: 'Wayfarer Sunglasses',
-      price: 3499,
-      image: '/images/extracted/new_img_wayfarer.png',
-      href: '/collections/sunglasses',
-    },
-    {
-      id: 'new-belt',
-      title: 'Premium Leather Belt',
-      price: 1999,
-      image: '/images/extracted/new_img_leather-belt.png',
-      href: '/collections/belts',
-    },
-    {
-      id: 'new-hoodie',
-      title: 'Classic Hoodie (Unisex)',
-      price: 1999,
-      image: '/images/extracted/new_img_classic-hoodie.png',
-      href: '/collections/hoodies',
-    },
-  ];
+    FEATURED_PRODUCTS.find((p) => p.id === 'prod_sunglasses_01'),
+    FEATURED_PRODUCTS.find((p) => p.id === 'prod_belt_01'),
+    FEATURED_PRODUCTS.find((p) => p.id === 'prod_hoodie_01'),
+    FEATURED_PRODUCTS.find((p) => p.id === 'prod_purse_01'),
+  ].filter((p): p is (typeof FEATURED_PRODUCTS)[number] => Boolean(p));
 
   return (
     <div className="min-h-screen bg-black text-white pb-24 md:pb-16 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6 sm:space-y-10">
@@ -197,62 +129,68 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6">
-          {bestSellers.map((item) => (
-            <div
-              key={item.id}
-              className="bg-[#141416] border border-[#242426] hover:border-looktop-orange/60 rounded-2xl p-3 flex flex-col justify-between transition-all group relative shadow-md"
-            >
-              {/* Product Top: Wishlist & Rating */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={(e) => toggleWishlist(item.id, e)}
-                  className="absolute top-1 right-1 z-10 p-1 text-white hover:text-looktop-orange"
-                  aria-label="Wishlist"
-                >
-                  <Heart
-                    className={`w-4 h-4 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-white'}`}
+          {bestSellers.map((item) => {
+            const discountPercent = computeDiscountPercent(item.price, item.originalPrice);
+            return (
+              <div
+                key={item.id}
+                className="bg-[#141416] border border-[#242426] hover:border-looktop-orange/60 rounded-2xl p-3 flex flex-col justify-between transition-all group relative shadow-md"
+              >
+                {/* Product Top: Wishlist & Rating */}
+                <div className="relative">
+                  <WishlistButton
+                    productId={item.id}
+                    variantId={item.variantId}
+                    productTitle={item.title}
+                    className="absolute top-1.5 right-1.5 z-10 w-8 h-8 rounded-full bg-black/70 hover:bg-black flex items-center justify-center"
+                    inactiveIconClassName="text-white"
                   />
-                </button>
 
-                <Link href={item.href} className="block relative h-36 sm:h-48 w-full">
-                  <Image
-                    src={item.image}
-                    alt={item.title}
-                    fill
-                    className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
-                    sizes="(max-width: 640px) 50vw, 33vw"
-                  />
-                </Link>
+                  <Link href={`/products/${item.handle}`} className="block relative h-36 sm:h-48 w-full rounded-xl overflow-hidden bg-black/40">
+                    <Image
+                      src={item.image}
+                      alt={item.title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      sizes="(max-width: 640px) 50vw, 33vw"
+                    />
+                  </Link>
 
-                <div className="absolute bottom-1 left-1 bg-black/80 backdrop-blur-xs border border-stone-800 text-[10px] sm:text-xs text-white px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <Star className="w-3 h-3 fill-looktop-orange text-looktop-orange" />
-                  <span>{item.rating}</span>
+                  <div className="absolute bottom-1.5 left-1.5 bg-black/80 backdrop-blur-xs border border-stone-800 text-[10px] sm:text-xs text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <Star className="w-3 h-3 fill-looktop-orange text-looktop-orange" />
+                    <span>
+                      {item.rating.toFixed(1)} ({item.reviews})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Product Meta & Pricing */}
+                <div className="pt-2.5 space-y-1">
+                  <Link href={`/products/${item.handle}`} className="block">
+                    <h3 className="text-xs sm:text-sm font-medium text-white line-clamp-1 group-hover:text-looktop-orange">
+                      {item.title}
+                    </h3>
+                  </Link>
+
+                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    <span className="text-sm sm:text-base font-bold text-white">
+                      ₹{item.price.toLocaleString('en-IN')}
+                    </span>
+                    {item.originalPrice > item.price && (
+                      <span className="text-[11px] sm:text-xs text-stone-500 line-through">
+                        ₹{item.originalPrice.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                    {discountPercent > 0 && (
+                      <span className="bg-looktop-orange text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded">
+                        {discountPercent}% OFF
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-
-              {/* Product Meta & Pricing */}
-              <div className="pt-2.5 space-y-1">
-                <Link href={item.href} className="block">
-                  <h3 className="text-xs sm:text-sm font-medium text-white line-clamp-1 group-hover:text-looktop-orange">
-                    {item.title}
-                  </h3>
-                </Link>
-
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <span className="text-sm sm:text-base font-bold text-white">
-                    ₹{item.price.toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-[11px] sm:text-xs text-stone-500 line-through">
-                    ₹{item.originalPrice.toLocaleString('en-IN')}
-                  </span>
-                  <span className="bg-looktop-orange text-white text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded">
-                    {item.discount}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -283,33 +221,30 @@ export default function HomePage() {
               className="bg-[#141416] border border-[#242426] hover:border-looktop-orange/60 rounded-2xl p-3 flex flex-col justify-between transition-all group relative shadow-md"
             >
               <div className="relative">
-                <span className="absolute top-1 left-1 z-10 bg-looktop-orange text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
+                <span className="absolute top-1.5 left-1.5 z-10 bg-looktop-orange text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
                   New
                 </span>
-                <button
-                  type="button"
-                  onClick={(e) => toggleWishlist(item.id, e)}
-                  className="absolute top-1 right-1 z-10 p-1 text-white hover:text-looktop-orange"
-                  aria-label="Wishlist"
-                >
-                  <Heart
-                    className={`w-4 h-4 ${wishlist[item.id] ? 'fill-looktop-orange text-looktop-orange' : 'text-white'}`}
-                  />
-                </button>
+                <WishlistButton
+                  productId={item.id}
+                  variantId={item.variantId}
+                  productTitle={item.title}
+                  className="absolute top-1.5 right-1.5 z-10 w-8 h-8 rounded-full bg-black/70 hover:bg-black flex items-center justify-center"
+                  inactiveIconClassName="text-white"
+                />
 
-                <Link href={item.href} className="block relative h-32 sm:h-40 w-full">
+                <Link href={`/products/${item.handle}`} className="block relative h-32 sm:h-40 w-full rounded-xl overflow-hidden bg-black/40">
                   <Image
                     src={item.image}
                     alt={item.title}
                     fill
-                    className="object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
                     sizes="(max-width: 640px) 50vw, 25vw"
                   />
                 </Link>
               </div>
 
               <div className="pt-2 space-y-1">
-                <Link href={item.href} className="block">
+                <Link href={`/products/${item.handle}`} className="block">
                   <h3 className="text-xs sm:text-sm font-medium text-white line-clamp-1 group-hover:text-looktop-orange">
                     {item.title}
                   </h3>

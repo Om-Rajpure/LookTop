@@ -15,10 +15,10 @@ import ProductGallery from './ProductGallery';
 import DeliveryChecker from './DeliveryChecker';
 import SimilarProducts from './SimilarProducts';
 import CustomerExperiencesSection from './CustomerExperiencesSection';
+import WishlistButton from '@/components/wishlist/WishlistButton';
 import {
   ChevronRight,
   ChevronDown,
-  Heart,
   Share2,
   Star,
   ShieldCheck,
@@ -92,7 +92,6 @@ export default function ProductDetailClient({
 
   const [selectedVariantId, setSelectedVariantId] = useState<string>(initialVariant.id);
   const [quantity, setQuantity] = useState<number>(1);
-  const [isWishlisted, setIsWishlisted] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [actionStatus, setActionStatus] = useState<{
     type: 'success' | 'error';
@@ -349,18 +348,13 @@ export default function ProductDetailClient({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIsWishlisted((w) => !w)}
-                  className="icon-btn w-9 h-9 rounded-full bg-[#141416] hover:bg-[#1e1e22] border border-stone-800 flex items-center justify-center transition-colors"
-                  aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                >
-                  <Heart
-                    className={`w-4 h-4 ${
-                      isWishlisted ? 'fill-looktop-orange text-looktop-orange' : 'text-stone-300'
-                    }`}
-                  />
-                </button>
+                <WishlistButton
+                  productId={product.id}
+                  variantId={activeVariant.id}
+                  productTitle={product.title}
+                  className="w-9 h-9 rounded-full bg-[#141416] hover:bg-[#1e1e22] border border-stone-800 flex items-center justify-center"
+                  inactiveIconClassName="text-stone-300"
+                />
                 <button
                   type="button"
                   onClick={handleShare}
