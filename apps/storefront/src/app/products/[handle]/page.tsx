@@ -10,6 +10,8 @@ import {
 } from '@/lib/catalog';
 import ProductDetailClient from '@/components/product/ProductDetailClient';
 
+export const dynamic = 'force-dynamic';
+
 interface ProductPageProps {
   params: Promise<{ handle: string }>;
   searchParams: Promise<{ variant?: string }>;

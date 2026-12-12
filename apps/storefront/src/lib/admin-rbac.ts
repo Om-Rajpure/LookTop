@@ -220,11 +220,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'CATALOGUE',
     iconName: 'Package',
     items: [
-      { id: 'catalogue-products', label: 'All Products', requiredPermissions: ['catalog:read'], phase: 'B' },
-      { id: 'catalogue-add', label: 'Add New Product', requiredPermissions: ['catalog:write'], phase: 'B' },
-      { id: 'catalogue-categories', label: 'Categories', requiredPermissions: ['catalog:read'], phase: 'B' },
-      { id: 'catalogue-collections', label: 'Collections', requiredPermissions: ['catalog:read'], phase: 'B' },
-      { id: 'catalogue-reviews', label: 'Product Reviews', requiredPermissions: ['reviews:moderate'], phase: 'B' },
+      { id: 'catalogue-products', label: 'All Products', requiredPermissions: ['catalog:read'], phase: 'A' },
+      { id: 'catalogue-add', label: 'Add New Product', requiredPermissions: ['catalog:write'], phase: 'A' },
+      { id: 'catalogue-categories', label: 'Categories', requiredPermissions: ['catalog:read'], phase: 'A' },
+      { id: 'catalogue-collections', label: 'Collections', requiredPermissions: ['catalog:read'], phase: 'A' },
+      { id: 'catalogue-reviews', label: 'Product Reviews', requiredPermissions: ['reviews:moderate'], phase: 'A' },
     ],
   },
   {

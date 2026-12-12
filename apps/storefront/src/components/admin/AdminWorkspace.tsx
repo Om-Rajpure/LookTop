@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CATEGORIES } from '@looktop/config';
 import { adminFetch } from '@/lib/admin-client';
 import {
   ADMIN_NAV_GROUPS,
@@ -15,6 +14,7 @@ import {
   type AdminRole,
 } from '@/lib/admin-rbac';
 import PaymentManagementPanel from '@/components/dashboard/PaymentManagementPanel';
+import ProductManagementPanel from '@/components/admin/ProductManagementPanel';
 import {
   AuditLogsPanel,
   RoleAccessMatrixPanel,
@@ -626,6 +626,20 @@ export default function AdminWorkspace({
                 <div className="bg-[#111114] border border-stone-800 rounded-2xl p-5 space-y-3.5">
                   <h3 className="text-sm font-bold text-white">Operational Quick Links</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {roleHasPermission(staff.activeRole, 'catalog:read') && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectNav('catalogue', 'catalogue-products')}
+                        className="p-3.5 rounded-xl bg-black border border-stone-800 hover:border-looktop-orange text-left transition-colors"
+                      >
+                        <Package className="w-4 h-4 text-looktop-orange mb-1.5" />
+                        <p className="text-xs font-bold text-white">Products &amp; Variants</p>
+                        <p className="text-[11px] text-stone-400 mt-0.5">
+                          Add, edit, price, upload images &amp; publish
+                        </p>
+                      </button>
+                    )}
+
                     {roleHasPermission(staff.activeRole, 'payments:read') && (
                       <button
                         type="button"
@@ -779,10 +793,32 @@ export default function AdminWorkspace({
             />
           )}
 
-          {/* 8. PHASE B–G MODULES (Explicit Roadmap Scope + Live Category Baseline) */}
+          {/* 7B. CATALOGUE MANAGEMENT (PHASE B) */}
+          {activeNavId.startsWith('catalogue-') && (
+            <ProductManagementPanel
+              mode={
+                activeNavId === 'catalogue-add'
+                  ? 'create'
+                  : activeNavId === 'catalogue-categories'
+                  ? 'categories'
+                  : activeNavId === 'catalogue-collections'
+                  ? 'collections'
+                  : activeNavId === 'catalogue-reviews'
+                  ? 'reviews'
+                  : 'list'
+              }
+              canWrite={roleHasPermission(staff.activeRole, 'catalog:write')}
+              canDelete={roleHasPermission(staff.activeRole, 'catalog:delete')}
+              onModeChange={(nextId) => setActiveNavId(nextId)}
+              onCatalogMutated={loadOverview}
+            />
+          )}
+
+          {/* 8. REMAINING MODULES (PHASE C–G ROLLOUT) */}
           {activeNavId !== 'overview-dashboard' &&
             activeNavId !== 'overview-notifications' &&
             !isPaymentsRoute &&
+            !activeNavId.startsWith('catalogue-') &&
             activeNavId !== 'system-staff' &&
             activeNavId !== 'system-matrix' &&
             activeNavId !== 'system-audit' &&
@@ -791,7 +827,7 @@ export default function AdminWorkspace({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-looktop-orange/15 border border-looktop-orange/40 text-looktop-orange">
-                      Scheduled in Phase {activeNavMeta.item.phase}
+                      Phase {activeNavMeta.item.phase} Module
                     </span>
                     <h2 className="text-lg font-bold text-white mt-2">
                       {activeNavMeta.item.label}
@@ -801,33 +837,10 @@ export default function AdminWorkspace({
                       <strong className="text-white">
                         {ROLE_META[staff.activeRole].label}
                       </strong>
-                      . Full operational workflows for this module roll out cleanly in Phase{' '}
-                      {activeNavMeta.item.phase}.
+                      .
                     </p>
                   </div>
                 </div>
-
-                {activeNavId.startsWith('catalogue-') && (
-                  <div className="border-t border-stone-800 pt-4 space-y-2.5">
-                    <p className="text-xs font-bold text-white">
-                      Active Official Categories ({CATEGORIES.length}) &amp; Current Catalog (
-                      {overview?.catalog.totalProducts ?? '—'} Products)
-                    </p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {CATEGORIES.map((cat) => (
-                        <div
-                          key={cat.id}
-                          className="p-3 rounded-xl bg-black border border-stone-800 text-xs"
-                        >
-                          <p className="font-bold text-white">{cat.name}</p>
-                          <p className="text-[11px] text-stone-400 mt-0.5">
-                            HSN {cat.hsnCode} • GST {cat.defaultGSTRate}%
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
         </main>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { CATEGORIES } from '@looktop/config';
-import { FEATURED_PRODUCTS } from '@/data/products';
+import { FEATURED_PRODUCTS, type LookTopProduct } from '@/data/products';
 import WishlistButton from '@/components/wishlist/WishlistButton';
 import { Search, X, ArrowRight } from 'lucide-react';
 
@@ -15,11 +15,20 @@ interface SearchDrawerProps {
 
 export default function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
   const [query, setQuery] = useState('');
+  const [catalogProducts, setCatalogProducts] = useState<LookTopProduct[]>(FEATURED_PRODUCTS);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 100);
+      fetch('/api/store/catalog', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.products)) {
+            setCatalogProducts(data.products as LookTopProduct[]);
+          }
+        })
+        .catch(() => undefined);
     } else {
       setQuery('');
     }
@@ -28,13 +37,15 @@ export default function SearchDrawer({ isOpen, onClose }: SearchDrawerProps) {
   const matchingProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return FEATURED_PRODUCTS.filter(
-      (p) =>
-        p.title.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.variantTitle.toLowerCase().includes(q)
-    ).slice(0, 6);
-  }, [query]);
+    return catalogProducts
+      .filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          p.variantTitle.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [query, catalogProducts]);
 
   if (!isOpen) return null;
 

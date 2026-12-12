@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { FEATURED_PRODUCTS } from '@/data/products';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 
 export interface StoredWishlistRecord {
   productId: string;
@@ -14,7 +14,9 @@ const MEDUSA_BACKEND_URL =
 
 const STORE_FILE = path.join(os.tmpdir(), 'looktop-customer-wishlists.json');
 
-const VALID_PRODUCT_IDS = new Set(FEATURED_PRODUCTS.map((p) => p.id));
+function getValidProductIds(): Set<string> {
+  return new Set(getAllCatalogProductsSync().map((p) => p.id));
+}
 
 async function readStore(): Promise<Record<string, StoredWishlistRecord[]>> {
   try {
@@ -31,10 +33,11 @@ async function writeStore(store: Record<string, StoredWishlistRecord[]>): Promis
 }
 
 function normalizeRecords(records: StoredWishlistRecord[]): StoredWishlistRecord[] {
+  const validIds = getValidProductIds();
   const seen = new Set<string>();
   const result: StoredWishlistRecord[] = [];
   for (const r of records) {
-    if (!r?.productId || !VALID_PRODUCT_IDS.has(r.productId) || seen.has(r.productId)) {
+    if (!r?.productId || !validIds.has(r.productId) || seen.has(r.productId)) {
       continue;
     }
     seen.add(r.productId);
@@ -106,7 +109,7 @@ export async function addCustomerWishlistItem(
   productId: string,
   variantId?: string
 ): Promise<StoredWishlistRecord[]> {
-  if (!VALID_PRODUCT_IDS.has(productId)) {
+  if (!getValidProductIds().has(productId)) {
     throw new Error('INVALID_PRODUCT_ID');
   }
 
@@ -170,11 +173,12 @@ export async function mergeCustomerWishlistItems(
   if (upstream) return upstream;
 
   const store = await readStore();
+  const validIds = getValidProductIds();
   const existing = normalizeRecords(store[customerId] ?? []);
   const seen = new Set(existing.map((item) => item.productId));
 
   for (const guest of guestItems) {
-    if (!guest?.productId || !VALID_PRODUCT_IDS.has(guest.productId) || seen.has(guest.productId)) {
+    if (!guest?.productId || !validIds.has(guest.productId) || seen.has(guest.productId)) {
       continue;
     }
     seen.add(guest.productId);

@@ -51,6 +51,21 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 const PRODUCTS_BY_ID = new Map(FEATURED_PRODUCTS.map((p) => [p.id, p]));
 
+async function refreshLiveCatalogMap(): Promise<void> {
+  try {
+    const res = await fetch('/api/store/catalog', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = (await res.json()) as { products?: LookTopProduct[] };
+    if (!Array.isArray(data.products)) return;
+    PRODUCTS_BY_ID.clear();
+    for (const p of data.products) {
+      PRODUCTS_BY_ID.set(p.id, p);
+    }
+  } catch {
+    // Fallback cleanly to bundled baseline catalog
+  }
+}
+
 function deduplicateRecords(records: WishlistRecord[]): WishlistRecord[] {
   const seen = new Set<string>();
   const unique: WishlistRecord[] = [];
@@ -112,6 +127,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     let active = true;
 
     async function initialize() {
+      await refreshLiveCatalogMap();
       try {
         const sessionRes = await fetch('/api/store/auth/session', { cache: 'no-store' });
         if (sessionRes.ok) {

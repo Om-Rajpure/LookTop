@@ -1,5 +1,6 @@
 import { CATEGORIES, POLICIES, type CategoryDefinition } from '@looktop/config';
-import { FEATURED_PRODUCTS, type LookTopProduct, type ProductVariant } from '@/data/products';
+import type { LookTopProduct, ProductVariant } from '@/data/products';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 
 export interface VariantOptionGroup {
   key: string;
@@ -104,9 +105,10 @@ export function resolveCatalogProductAndVariant(
   const key = productIdOrHandle.trim();
   const alias = LEGACY_CART_PRODUCT_ALIASES[key.toLowerCase()];
 
+  const productsList = getAllCatalogProductsSync();
   const product = alias
-    ? FEATURED_PRODUCTS.find((p) => p.id === alias.productId)
-    : FEATURED_PRODUCTS.find(
+    ? productsList.find((p) => p.id === alias.productId)
+    : productsList.find(
         (p) => p.id === key || p.handle.toLowerCase() === key.toLowerCase()
       );
 
@@ -133,7 +135,7 @@ export const APPROVED_CUSTOMER_EXPERIENCES: CustomerExperienceItem[] = [];
 
 export function getProductByHandle(handle: string): LookTopProduct | undefined {
   const normalized = handle.trim().toLowerCase();
-  return FEATURED_PRODUCTS.find((p) => p.handle.toLowerCase() === normalized);
+  return getAllCatalogProductsSync().find((p) => p.handle.toLowerCase() === normalized);
 }
 
 export function getCategoryForProduct(product: LookTopProduct): CategoryDefinition | undefined {
@@ -149,10 +151,12 @@ export function getCategoryForProduct(product: LookTopProduct): CategoryDefiniti
  * Never pads with unrelated categories.
  */
 export function getSimilarProducts(product: LookTopProduct, limit = 4): LookTopProduct[] {
-  return FEATURED_PRODUCTS.filter(
-    (candidate) =>
-      candidate.id !== product.id && candidate.categoryHandle === product.categoryHandle
-  ).slice(0, limit);
+  return getAllCatalogProductsSync()
+    .filter(
+      (candidate) =>
+        candidate.id !== product.id && candidate.categoryHandle === product.categoryHandle
+    )
+    .slice(0, limit);
 }
 
 /**
@@ -250,7 +254,7 @@ export function validateCartItemsServerSide(
 
     const resolved = resolveCatalogProductAndVariant(reqItem.product_id, reqItem.variant_id);
     if (!resolved) {
-      const productExists = FEATURED_PRODUCTS.some(
+      const productExists = getAllCatalogProductsSync().some(
         (p) =>
           p.id === reqItem.product_id ||
           p.handle.toLowerCase() === reqItem.product_id.toLowerCase() ||

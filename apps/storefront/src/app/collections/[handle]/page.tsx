@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { CATEGORIES, resolveCategoryByHandle } from '@looktop/config';
-import { FEATURED_PRODUCTS } from '@/data/products';
+import { FEATURED_PRODUCTS, type LookTopProduct } from '@/data/products';
 import WishlistButton from '@/components/wishlist/WishlistButton';
 import {
   ChevronLeft,
@@ -22,10 +22,22 @@ export default function CategoryProductsPage() {
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortBy, setSortBy] = useState('Popular');
+  const [catalogProducts, setCatalogProducts] = useState<LookTopProduct[]>(FEATURED_PRODUCTS);
+
+  useEffect(() => {
+    fetch('/api/store/catalog', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.products)) {
+          setCatalogProducts(data.products as LookTopProduct[]);
+        }
+      })
+      .catch(() => undefined);
+  }, [rawHandle]);
 
   const products = useMemo(() => {
     if (!activeCategory) return [];
-    const matched = FEATURED_PRODUCTS.filter(
+    const matched = catalogProducts.filter(
       (p) => p.categoryHandle === activeCategory.handle
     );
 
@@ -38,7 +50,7 @@ export default function CategoryProductsPage() {
       sorted.reverse();
     }
     return sorted;
-  }, [activeCategory, sortBy]);
+  }, [activeCategory, sortBy, catalogProducts]);
 
   if (!activeCategory) {
     return (

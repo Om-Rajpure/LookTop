@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { CATEGORIES } from '@looktop/config';
-import { FEATURED_PRODUCTS } from '@/data/products';
+import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 import { authorizeAdminRequest, listAdminAuditLogs, listStaffDirectory } from '@/lib/admin-auth';
 import { ROLE_PERMISSIONS } from '@/lib/admin-rbac';
 import { listAllAdminPaymentRecords } from '@/lib/payment-engine';
@@ -17,6 +17,7 @@ export async function GET(request: Request) {
     );
   }
 
+  const allProducts = getAllCatalogProductsSync({ includeUnpublished: true });
   const perms = ROLE_PERMISSIONS[auth.context.activeRole] ?? [];
   const canReadPayments = perms.includes('payments:read');
   const canReadStaff = perms.includes('staff:read');
@@ -57,23 +58,23 @@ export async function GET(request: Request) {
     0
   );
 
-  const totalVariants = FEATURED_PRODUCTS.reduce(
+  const totalVariants = allProducts.reduce(
     (acc, p) => acc + p.variants.length,
     0
   );
-  const lowStockVariants = FEATURED_PRODUCTS.reduce(
+  const lowStockVariants = allProducts.reduce(
     (acc, p) =>
-      acc + p.variants.filter((v) => v.inventoryQuantity > 0 && v.inventoryQuantity <= 5).length,
+      acc + p.variants.filter((v) => v.inventoryQuantity > 0 && v.inventoryQuantity <= (p.lowStockThreshold ?? 5)).length,
     0
   );
-  const outOfStockVariants = FEATURED_PRODUCTS.reduce(
+  const outOfStockVariants = allProducts.reduce(
     (acc, p) => acc + p.variants.filter((v) => v.inventoryQuantity <= 0).length,
     0
   );
 
   return NextResponse.json({
     catalog: {
-      totalProducts: FEATURED_PRODUCTS.length,
+      totalProducts: allProducts.length,
       totalVariants,
       totalCategories: CATEGORIES.length,
       lowStockVariants,
