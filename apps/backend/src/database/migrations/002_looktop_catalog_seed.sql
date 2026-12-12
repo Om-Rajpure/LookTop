@@ -31,7 +31,10 @@ INSERT INTO looktop_product_attribute_value (product_id, category_id, attribute_
 ('prod_sunglasses_02', 'cat_sunglasses', 'polarization', 'UV400 Polarized'),
 ('prod_sunglasses_03', 'cat_sunglasses', 'frame_shape', 'Hexagonal'),
 ('prod_sunglasses_03', 'cat_sunglasses', 'frame_material', 'Italian Acetate'),
-('prod_sunglasses_03', 'cat_sunglasses', 'polarization', 'UV400 Polarized')
+('prod_sunglasses_03', 'cat_sunglasses', 'polarization', 'UV400 Polarized'),
+('prod_sunglasses_04', 'cat_sunglasses', 'frame_shape', 'Wayfarer'),
+('prod_sunglasses_04', 'cat_sunglasses', 'frame_material', 'Matte TR90'),
+('prod_sunglasses_04', 'cat_sunglasses', 'polarization', 'UV400 Non-Polarized')
 ON CONFLICT (product_id, category_id, attribute_key) DO UPDATE 
 SET attribute_value = EXCLUDED.attribute_value, updated_at = NOW();
 

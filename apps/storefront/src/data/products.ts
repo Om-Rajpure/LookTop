@@ -336,6 +336,58 @@ export const FEATURED_PRODUCTS: LookTopProduct[] = [
       gstRate: '12%',
     },
   },
+  {
+    id: 'prod_sunglasses_04',
+    variantId: 'var_sunglasses_04_jet',
+    title: 'Solstice Classic Wayfarer Sunglasses',
+    handle: 'solstice-classic-wayfarer-sunglasses',
+    category: 'Sunglasses',
+    categoryHandle: 'sunglasses',
+    price: 10,
+    originalPrice: 10,
+    image: '/images/extracted/new_img_wayfarer.png',
+    gallery: [
+      '/images/extracted/new_img_wayfarer.png',
+      '/images/hero/hero-sunglasses.webp',
+    ],
+    variantTitle: 'Jet Black / UV400 Tint',
+    rating: 4.8,
+    reviews: 24,
+    badge: 'Value Edition',
+    inStock: true,
+    stockCount: 50,
+    variants: [
+      {
+        id: 'var_sunglasses_04_jet',
+        title: 'Jet Black / UV400 Tint',
+        sku: 'LT-SUN-SLS-04-BLK',
+        price: 10,
+        originalPrice: 10,
+        inventoryQuantity: 50,
+        attributes: { frame: 'Matte TR90', lens: 'UV400 Smoke Tint' },
+      },
+    ],
+    specs: [
+      { label: 'Frame Material', value: 'Lightweight Matte TR90 Polymer' },
+      { label: 'Lens Specification', value: 'UV400 Protection Polycarbonate Lens' },
+      { label: 'Fit', value: 'Universal Medium Fit' },
+    ],
+    attributes: [
+      { key: 'frame_shape', name: 'Frame Shape', value: 'Wayfarer' },
+      { key: 'frame_material', name: 'Frame Material', value: 'Matte TR90' },
+      { key: 'polarization', name: 'Polarization', value: 'UV400 Non-Polarized' },
+    ],
+    legalMetrology: {
+      mrp: '₹10 (incl. of all taxes)',
+      netQuantity: '1 Unit (Sunglasses, Microfiber Pouch)',
+      countryOfOrigin: 'India',
+      manufacturer: 'LookTop Lifestyle Private Limited, Sector 62, Noida, UP - 201309',
+      packer: 'LookTop Fulfilment Hub, Warehouse 4B, Bhiwandi, Maharashtra - 421302',
+      customerCare: 'Email: support@looktop.in | Tel: +91 98765 43210',
+      hsnCode: '9004',
+      gstRate: '18%',
+    },
+  },
 
   // ----------------------------------------------------
   // 3. BELTS
@@ -916,7 +968,7 @@ export const CATEGORY_CARDS = [
     name: 'Sunglasses',
     subtitle: 'UV400 Polarized',
     image: '/images/hero/hero-sunglasses.webp',
-    itemCount: '3 Models',
+    itemCount: '4 Models',
   },
   {
     handle: 'bags-purses',
