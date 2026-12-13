@@ -2,19 +2,30 @@ import { NextResponse } from 'next/server';
 import type { PaymentMethod } from '@looktop/config';
 import { getAuthenticatedCustomerSession } from '@/lib/customer-session';
 import {
+  GUEST_ORDERS_COOKIE,
+  buildUpdatedGuestOrdersToken,
+  getAuthorizedGuestOrderRefs,
+  getVerifiedGuestTrackingPhone,
+} from '@/lib/guest-order-session';
+import {
   createOrderWithPaymentRequest,
-  listOrdersForCustomerSession,
+  listAuthorizedOrdersForCaller,
   type ShippingAddressInput,
 } from '@/lib/payment-engine';
 
 export async function GET() {
-  const session = await getAuthenticatedCustomerSession();
-  if (!session) {
+  const [session, verifiedGuestPhone, guestOrderRefs] = await Promise.all([
+    getAuthenticatedCustomerSession(),
+    getVerifiedGuestTrackingPhone(),
+    getAuthorizedGuestOrderRefs(),
+  ]);
+
+  if (!session && !verifiedGuestPhone && guestOrderRefs.length === 0) {
     return NextResponse.json(
       {
         error: {
           code: 'UNAUTHORIZED',
-          message: 'Sign in to view your synchronized LookTop order history.',
+          message: 'Sign in or verify your mobile number to view your LookTop order history.',
         },
       },
       {
@@ -24,9 +35,12 @@ export async function GET() {
     );
   }
 
-  const orders = await listOrdersForCustomerSession({
-    customerId: session.customerId,
-    customerEmail: session.email,
+  const orders = await listAuthorizedOrdersForCaller({
+    customerId: session?.customerId ?? null,
+    customerEmail: session?.email ?? null,
+    verifiedCustomerPhone: session?.verifiedPhone ?? null,
+    verifiedGuestPhone,
+    guestOrderRefs,
   });
 
   return NextResponse.json(
@@ -98,11 +112,25 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({
+  const guestToken = await buildUpdatedGuestOrdersToken([
+    result.order.id,
+    result.order.orderNumber,
+  ]);
+
+  const response = NextResponse.json({
     order: result.order,
     paymentRequest: result.paymentRequest,
     codPolicy: result.codPolicy,
     beneficiary: result.beneficiary,
     deduplicated: result.deduplicated,
   });
+
+  response.cookies.set(GUEST_ORDERS_COOKIE, guestToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 7 * 24 * 60 * 60,
+  });
+
+  return response;
 }

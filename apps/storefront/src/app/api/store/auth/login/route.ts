@@ -4,6 +4,7 @@ import {
   createSignedSessionToken,
   deriveCustomerIdFromEmail,
 } from '@/lib/customer-session';
+import { getVerifiedGuestTrackingPhone } from '@/lib/guest-order-session';
 
 export async function POST(request: Request) {
   let body: { email?: string; name?: string };
@@ -27,13 +28,20 @@ export async function POST(request: Request) {
   const defaultName = email.split('@')[0].replace(/[._-]+/g, ' ');
   const name = (body.name?.trim() || defaultName || 'LookTop Customer').slice(0, 80);
   const customerId = deriveCustomerIdFromEmail(email);
+  const verifiedPhone = await getVerifiedGuestTrackingPhone();
 
-  const token = createSignedSessionToken({ customerId, email, name });
+  const token = createSignedSessionToken({
+    customerId,
+    email,
+    name,
+    verifiedPhone,
+  });
   const response = NextResponse.json({
     customer: {
       id: customerId,
       email,
       name,
+      verifiedPhone,
     },
   });
 

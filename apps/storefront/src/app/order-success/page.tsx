@@ -185,7 +185,7 @@ function OrderSuccessContent() {
 
             <div className="grid grid-cols-2 gap-3 pt-2">
               <Link
-                href="/track"
+                href={`/track?order_id=${encodeURIComponent(order.orderNumber)}`}
                 className="flex items-center justify-center border border-stone-300 hover:border-black text-black font-bold py-3 px-4 rounded-full text-xs sm:text-sm transition-colors text-center"
               >
                 Track Order

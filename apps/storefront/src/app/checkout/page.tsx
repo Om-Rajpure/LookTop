@@ -944,12 +944,20 @@ export default function CheckoutPage() {
                       is verified.
                     </p>
                   )}
-                  <Link
-                    href={`/order-success?orderId=${activeOrder.id}`}
-                    className="inline-flex items-center gap-1 font-bold text-looktop-orange hover:underline pt-1"
-                  >
-                    View Order Confirmation →
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <Link
+                      href={`/order-success?orderId=${activeOrder.id}`}
+                      className="inline-flex items-center gap-1 font-bold text-looktop-orange hover:underline"
+                    >
+                      View Order Confirmation →
+                    </Link>
+                    <Link
+                      href={`/track?order_id=${encodeURIComponent(activeOrder.orderNumber)}`}
+                      className="inline-flex items-center gap-1 font-bold text-emerald-300 hover:underline"
+                    >
+                      Track Order →
+                    </Link>
+                  </div>
                 </div>
               )}
 
@@ -974,17 +982,25 @@ export default function CheckoutPage() {
                     . Please do not pay again. Your order will confirm once our bank/webhook
                     verifies the credit.
                   </p>
-                  <button
-                    type="button"
-                    onClick={handleRefreshStatus}
-                    disabled={refreshingStatus}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-black border border-stone-700 hover:border-looktop-orange text-xs font-bold text-white transition-colors"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${refreshingStatus ? 'animate-spin' : ''}`}
-                    />
-                    <span>Refresh Verification Status</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleRefreshStatus}
+                      disabled={refreshingStatus}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-black border border-stone-700 hover:border-looktop-orange text-xs font-bold text-white transition-colors"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${refreshingStatus ? 'animate-spin' : ''}`}
+                      />
+                      <span>Refresh Verification Status</span>
+                    </button>
+                    <Link
+                      href={`/track?order_id=${encodeURIComponent(activeOrder.orderNumber)}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-xs font-bold text-white transition-colors"
+                    >
+                      <span>Track Order →</span>
+                    </Link>
+                  </div>
                 </div>
               )}
 

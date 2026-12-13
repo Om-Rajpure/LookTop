@@ -5,6 +5,7 @@ export interface CustomerSession {
   customerId: string;
   email: string;
   name: string;
+  verifiedPhone?: string | null;
   exp: number;
 }
 

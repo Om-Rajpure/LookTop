@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import {
+  ORDER_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  type OrderStatus,
+  type PaymentStatus,
+} from '@looktop/config';
 import { useWishlist } from '@/context/WishlistContext';
 import { useCart } from '@/context/CartContext';
+import type { LookTopOrder, LookTopPaymentRequest } from '@/lib/payment-engine';
 import {
   Menu,
   Search,
@@ -21,7 +28,13 @@ import {
   LogOut,
   ShieldCheck,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
+
+interface CustomerOrderItem {
+  order: LookTopOrder;
+  paymentRequest: LookTopPaymentRequest | null;
+}
 
 export default function MyAccountPage() {
   const {
@@ -36,6 +49,29 @@ export default function MyAccountPage() {
   const [emailInput, setEmailInput] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [orders, setOrders] = useState<CustomerOrderItem[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+
+  const fetchAuthorizedOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    try {
+      const res = await fetch('/api/store/orders', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(Array.isArray(data.orders) ? (data.orders as CustomerOrderItem[]) : []);
+      } else {
+        setOrders([]);
+      }
+    } catch {
+      setOrders([]);
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAuthorizedOrders();
+  }, [fetchAuthorizedOrders, customer?.id]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +82,7 @@ export default function MyAccountPage() {
     } else {
       setEmailInput('');
       setNameInput('');
+      await fetchAuthorizedOrders();
     }
   };
 
@@ -255,10 +292,149 @@ export default function MyAccountPage() {
           >
             <Coins className="w-5 h-5 text-looktop-orange" />
             <span className="text-base sm:text-lg font-extrabold text-black leading-none">
-              Track
+              {orders.length}
             </span>
             <span className="text-[11px] text-stone-500 font-medium">Orders</span>
           </Link>
+        </div>
+
+        {/* Synchronized Order History (My Orders) */}
+        <div className="space-y-3 border-t border-stone-100 pt-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm sm:text-base font-extrabold text-black">My Orders</h2>
+              <p className="text-[11px] text-stone-500">
+                Real-time backend order and payment verification status (newest first)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchAuthorizedOrders}
+              disabled={ordersLoading}
+              className="px-3 py-1.5 rounded-full border border-stone-200 hover:border-looktop-orange text-[11px] font-bold text-black inline-flex items-center gap-1"
+            >
+              <RefreshCw className={`w-3 h-3 ${ordersLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {ordersLoading ? (
+            <p className="text-xs text-stone-500 py-4 text-center">Loading your orders...</p>
+          ) : orders.length === 0 ? (
+            <div className="bg-stone-50 border border-stone-200 rounded-2xl p-4 text-center space-y-2">
+              <p className="text-xs font-semibold text-stone-700">
+                {customer
+                  ? 'No orders linked to this session yet.'
+                  : 'Ordered as a guest or on another device?'}
+              </p>
+              <Link
+                href="/track"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white text-xs font-bold"
+              >
+                Track Guest Order with Mobile OTP →
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3" data-testid="account-orders-list">
+              {orders.map(({ order }) => {
+                const payLabel =
+                  PAYMENT_STATUS_LABELS[order.paymentStatus as PaymentStatus] ||
+                  order.paymentStatus;
+                const ordLabel =
+                  ORDER_STATUS_LABELS[order.orderStatus as OrderStatus] ||
+                  order.orderStatus;
+                const remaining =
+                  order.paymentMethod === 'COD_ADVANCE'
+                    ? order.codRemainingDueInr
+                    : order.amountRemainingInr ??
+                      (order.paymentStatus === 'PAID' ? 0 : order.totalAmountInr);
+                const paid =
+                  typeof order.amountPaidInr === 'number'
+                    ? order.amountPaidInr
+                    : order.paymentMethod === 'COD_ADVANCE'
+                    ? order.codAdvancePaidInr + order.codCollectedAtDeliveryInr
+                    : order.paymentStatus === 'PAID'
+                    ? order.totalAmountInr
+                    : 0;
+
+                return (
+                  <div
+                    key={order.id}
+                    data-testid={`account-order-${order.orderNumber}`}
+                    className="border border-stone-200 rounded-2xl p-3.5 bg-stone-50/70 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-mono text-xs sm:text-sm font-extrabold text-black">
+                          {order.orderNumber}
+                        </p>
+                        <p className="text-[11px] text-stone-500">
+                          {new Date(order.createdAt).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                            order.paymentStatus === 'PAID'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : order.paymentStatus === 'PARTIALLY_PAID'
+                              ? 'bg-sky-100 text-sky-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {payLabel}
+                        </span>
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-looktop-orange">
+                          {ordLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex -space-x-2 shrink-0">
+                        {order.items.slice(0, 3).map((item, idx) => (
+                          <div
+                            key={`${item.variantId}-${idx}`}
+                            className="relative w-10 h-10 rounded-lg border border-stone-200 bg-white overflow-hidden"
+                          >
+                            <Image
+                              src={item.image}
+                              alt={item.title}
+                              fill
+                              className="object-contain"
+                              sizes="40px"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="min-w-0 flex-1 text-xs">
+                        <p className="font-semibold text-black truncate">
+                          {order.items.map((i) => `${i.title} × ${i.quantity}`).join(', ')}
+                        </p>
+                        <p className="text-[11px] text-stone-600">
+                          Total: <strong>₹{order.totalAmountInr.toLocaleString('en-IN')}</strong> •{' '}
+                          Paid: <strong>₹{paid.toLocaleString('en-IN')}</strong> •{' '}
+                          Remaining: <strong>₹{remaining.toLocaleString('en-IN')}</strong>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-stone-200/80 text-[11px]">
+                      <span className="text-stone-500 font-medium">
+                        Method: <strong className="text-stone-800">{order.paymentMethod}</strong>
+                      </span>
+                      <Link
+                        href={`/track?order_id=${encodeURIComponent(order.orderNumber)}`}
+                        className="px-3.5 py-1.5 rounded-full bg-looktop-orange hover:bg-looktop-orange-hover text-white font-bold transition-colors"
+                      >
+                        Track Order →
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Account Menu Rows */}

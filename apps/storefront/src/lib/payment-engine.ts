@@ -942,6 +942,353 @@ function sanitizePaymentRequestForCustomer(req: LookTopPaymentRequest) {
   return rest;
 }
 
+export interface CustomerTrackingStep {
+  key:
+    | 'ORDER_PLACED'
+    | 'PAYMENT_CONFIRMED'
+    | 'ORDER_CONFIRMED'
+    | 'PROCESSING'
+    | 'PACKED'
+    | 'SHIPPED'
+    | 'OUT_FOR_DELIVERY'
+    | 'DELIVERED';
+  label: string;
+  status: 'completed' | 'active' | 'pending' | 'issue';
+  occurredAt: string | null;
+  description: string;
+  courierPartner?: string | null;
+  trackingNumber?: string | null;
+}
+
+export interface OrderAccessAuth {
+  customerId?: string | null;
+  customerEmail?: string | null;
+  verifiedCustomerPhone?: string | null;
+  verifiedGuestPhone?: string | null;
+  guestOrderRefs?: string[];
+}
+
+function normalizePhoneDigits(raw: string | null | undefined): string {
+  const digits = (raw || '').replace(/[^0-9]/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  return digits.slice(-10);
+}
+
+function normalizeLookupRef(raw: string | null | undefined): string {
+  return (raw || '').trim().replace(/^#/, '').toUpperCase();
+}
+
+export function isOrderAccessibleByCaller(
+  order: Pick<LookTopOrder, 'id' | 'orderNumber' | 'customerId' | 'customerEmail' | 'customerPhone' | 'shippingAddress'>,
+  auth: OrderAccessAuth
+): boolean {
+  if (auth.customerId && order.customerId && order.customerId === auth.customerId) {
+    return true;
+  }
+  const authEmail = auth.customerEmail?.trim().toLowerCase();
+  if (authEmail && order.customerEmail && order.customerEmail.trim().toLowerCase() === authEmail) {
+    return true;
+  }
+  const orderPhone = normalizePhoneDigits(order.customerPhone || order.shippingAddress?.phone);
+  if (auth.verifiedCustomerPhone && orderPhone && normalizePhoneDigits(auth.verifiedCustomerPhone) === orderPhone) {
+    return true;
+  }
+  if (auth.verifiedGuestPhone && orderPhone && normalizePhoneDigits(auth.verifiedGuestPhone) === orderPhone) {
+    return true;
+  }
+  if (Array.isArray(auth.guestOrderRefs) && auth.guestOrderRefs.length > 0) {
+    const idNorm = normalizeLookupRef(order.id);
+    const numNorm = normalizeLookupRef(order.orderNumber);
+    return auth.guestOrderRefs.some((ref) => {
+      const n = normalizeLookupRef(ref);
+      return n === idNorm || n === numNorm;
+    });
+  }
+  return false;
+}
+
+export function buildCustomerTrackingSteps(
+  order: LookTopOrder,
+  req: LookTopPaymentRequest | null
+): CustomerTrackingStep[] {
+  const events = Array.isArray(order.timeline) ? order.timeline : [];
+  const findEvent = (stage: OrderTimelineEvent['stage']) =>
+    events.find((e) => e.stage === stage) ?? null;
+
+  const isCodAdvance = order.paymentMethod === 'COD_ADVANCE';
+  const paymentVerified =
+    order.paymentStatus === 'PAID' ||
+    (isCodAdvance && order.codAdvancePaidInr > 0);
+  const paymentIssue =
+    order.paymentStatus === 'PAYMENT_FAILED' ||
+    order.paymentStatus === 'EXPIRED';
+  const paymentSubmitted =
+    order.paymentStatus === 'UNDER_VERIFICATION' ||
+    order.paymentStatus === 'PAYMENT_SUBMITTED';
+
+  const statusOrder: OrderStatus[] = [
+    'PENDING',
+    'CONFIRMED',
+    'PROCESSING',
+    'PACKED',
+    'SHIPPED',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+  ];
+  const currentRank = statusOrder.indexOf(order.orderStatus);
+  const isClosed =
+    order.orderStatus === 'CANCELLED' ||
+    order.orderStatus === 'RETURNED' ||
+    order.orderStatus === 'CANCELLATION_REQUESTED' ||
+    order.orderStatus === 'RETURN_REQUESTED';
+
+  const confirmEv = findEvent('ORDER_CONFIRMED');
+  const payEv = findEvent('PAYMENT_CONFIRMED');
+  const submitEv = findEvent('PAYMENT_SUBMITTED');
+  const procEv = findEvent('PROCESSING');
+  const packEv = findEvent('PACKED');
+  const shipEv = findEvent('SHIPPED');
+  const outEv = findEvent('OUT_FOR_DELIVERY');
+  const delivEv = findEvent('DELIVERED');
+
+  const resolveStageStatus = (
+    requiredRank: number,
+    explicitEvent: OrderTimelineEvent | null
+  ): CustomerTrackingStep['status'] => {
+    if (isClosed) {
+      return explicitEvent ? 'completed' : 'pending';
+    }
+    if (currentRank > requiredRank) return 'completed';
+    if (currentRank === requiredRank) {
+      return order.orderStatus === 'DELIVERED' ? 'completed' : 'active';
+    }
+    return 'pending';
+  };
+
+  const confirmRank = statusOrder.indexOf('CONFIRMED');
+  const procRank = statusOrder.indexOf('PROCESSING');
+  const packRank = statusOrder.indexOf('PACKED');
+  const shipRank = statusOrder.indexOf('SHIPPED');
+  const outRank = statusOrder.indexOf('OUT_FOR_DELIVERY');
+  const delivRank = statusOrder.indexOf('DELIVERED');
+
+  return [
+    {
+      key: 'ORDER_PLACED',
+      label: 'Order Placed',
+      status: 'completed',
+      occurredAt: order.createdAt,
+      description: `Order ${order.orderNumber} received (${order.items.reduce((a, i) => a + i.quantity, 0)} item${order.items.reduce((a, i) => a + i.quantity, 0) === 1 ? '' : 's'}, ₹${order.totalAmountInr.toLocaleString('en-IN')}).`,
+    },
+    {
+      key: 'PAYMENT_CONFIRMED',
+      label: isCodAdvance ? 'COD Advance Confirmed' : 'Payment Confirmed',
+      status: paymentVerified
+        ? 'completed'
+        : paymentIssue
+        ? 'issue'
+        : paymentSubmitted
+        ? 'active'
+        : 'active',
+      occurredAt: paymentVerified
+        ? payEv?.occurredAt ?? order.paymentConfirmedAt ?? req?.verifiedAt ?? null
+        : paymentSubmitted
+        ? submitEv?.occurredAt ?? req?.submittedAt ?? null
+        : paymentIssue
+        ? req?.updatedAt ?? order.updatedAt
+        : null,
+      description: paymentVerified
+        ? payEv?.description ??
+          (isCodAdvance
+            ? `₹${order.codAdvancePaidInr} COD advance verified. ₹${order.codRemainingDueInr.toLocaleString('en-IN')} payable on delivery.`
+            : `₹${order.amountPaidInr.toLocaleString('en-IN')} payment confirmed.`)
+        : paymentIssue
+        ? order.paymentStatus === 'EXPIRED'
+          ? 'Payment session expired before verification.'
+          : req?.rejectionReason || 'Payment verification failed or was rejected.'
+        : order.paymentStatus === 'PARTIALLY_PAID'
+        ? `Partial payment ₹${order.amountPaidInr.toLocaleString('en-IN')} verified. Remaining ₹${order.amountRemainingInr.toLocaleString('en-IN')} pending.`
+        : paymentSubmitted
+        ? `Transaction reference ${req?.submittedUtr || ''} submitted — awaiting bank verification.`
+        : 'Awaiting payment and UTR submission.',
+    },
+    {
+      key: 'ORDER_CONFIRMED',
+      label: 'Order Confirmed',
+      status: resolveStageStatus(confirmRank, confirmEv),
+      occurredAt:
+        confirmEv?.occurredAt ??
+        (!isClosed && currentRank >= confirmRank ? order.paymentConfirmedAt ?? req?.verifiedAt ?? null : null),
+      description:
+        confirmEv?.description ??
+        (!isClosed && currentRank >= confirmRank
+          ? 'Order confirmed and queued for warehouse processing.'
+          : 'Awaiting payment confirmation.'),
+    },
+    {
+      key: 'PROCESSING',
+      label: 'Processing',
+      status: resolveStageStatus(procRank, procEv),
+      occurredAt: procEv?.occurredAt ?? null,
+      description:
+        procEv?.description ??
+        (currentRank === procRank && !isClosed
+          ? 'Quality inspection and preparation in progress.'
+          : currentRank > procRank && !isClosed
+          ? 'Processing completed.'
+          : 'Pending.'),
+    },
+    {
+      key: 'PACKED',
+      label: 'Packed',
+      status: resolveStageStatus(packRank, packEv),
+      occurredAt: packEv?.occurredAt ?? null,
+      description:
+        packEv?.description ??
+        (currentRank === packRank && !isClosed
+          ? 'Order packed and awaiting courier pickup.'
+          : currentRank > packRank && !isClosed
+          ? 'Order packed.'
+          : 'Pending.'),
+    },
+    {
+      key: 'SHIPPED',
+      label: 'Shipped',
+      status: resolveStageStatus(shipRank, shipEv),
+      occurredAt: shipEv?.occurredAt ?? null,
+      description:
+        shipEv?.description ??
+        (currentRank >= shipRank && !isClosed && order.courierPartner
+          ? `Dispatched via ${order.courierPartner}${order.trackingNumber ? ` (${order.trackingNumber})` : ''}.`
+          : currentRank >= shipRank && !isClosed
+          ? 'Dispatched from LookTop fulfilment.'
+          : 'Pending dispatch.'),
+      courierPartner: order.courierPartner ?? null,
+      trackingNumber: order.trackingNumber ?? null,
+    },
+    {
+      key: 'OUT_FOR_DELIVERY',
+      label: 'Out for Delivery',
+      status: resolveStageStatus(outRank, outEv),
+      occurredAt: outEv?.occurredAt ?? null,
+      description:
+        outEv?.description ??
+        (currentRank === outRank && !isClosed
+          ? 'Courier partner is out for delivery.'
+          : currentRank > outRank && !isClosed
+          ? 'Out-for-delivery completed.'
+          : 'Pending.'),
+    },
+    {
+      key: 'DELIVERED',
+      label: 'Delivered',
+      status: resolveStageStatus(delivRank, delivEv),
+      occurredAt: delivEv?.occurredAt ?? null,
+      description:
+        delivEv?.description ??
+        (order.orderStatus === 'DELIVERED'
+          ? 'Order delivered successfully.'
+          : 'Not yet delivered.'),
+    },
+  ];
+}
+
+export async function getAuthorizedOrderSnapshot(
+  orderRef: string,
+  auth: OrderAccessAuth
+): Promise<
+  | {
+      status: 'OK';
+      order: ReturnType<typeof sanitizeOrderForCustomer>;
+      paymentRequests: ReturnType<typeof sanitizePaymentRequestForCustomer>[];
+      trackingSteps: CustomerTrackingStep[];
+      codPolicy: CodPolicyConfig;
+      beneficiary: ReturnType<typeof getPublicBeneficiarySummary>;
+    }
+  | { status: 'NOT_FOUND' }
+  | { status: 'FORBIDDEN' }
+> {
+  return await withStoreLock(async (store) => {
+    const targetNorm = normalizeLookupRef(orderRef);
+    const order = store.orders.find(
+      (o) =>
+        normalizeLookupRef(o.id) === targetNorm ||
+        normalizeLookupRef(o.orderNumber) === targetNorm
+    );
+    if (!order) return { status: 'NOT_FOUND' as const };
+
+    if (!isOrderAccessibleByCaller(order, auth)) {
+      return { status: 'FORBIDDEN' as const };
+    }
+
+    const paymentRequests = store.paymentRequests
+      .filter((r) => r.orderId === order.id)
+      .map(sanitizePaymentRequestForCustomer);
+    const primaryReq =
+      store.paymentRequests.find(
+        (r) => r.orderId === order.id && r.purpose !== 'COD_BALANCE'
+      ) ?? null;
+
+    return {
+      status: 'OK' as const,
+      order: sanitizeOrderForCustomer(order),
+      paymentRequests,
+      trackingSteps: buildCustomerTrackingSteps(order, primaryReq),
+      codPolicy: store.codPolicy,
+      beneficiary: getPublicBeneficiarySummary(),
+    };
+  });
+}
+
+export async function listAuthorizedOrdersForCaller(auth: OrderAccessAuth) {
+  return await withStoreLock(async (store) => {
+    const matched = store.orders
+      .filter((ord) => isOrderAccessibleByCaller(ord, auth))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+    return matched.map((ord) => {
+      const req =
+        store.paymentRequests.find(
+          (r) => r.orderId === ord.id && r.purpose !== 'COD_BALANCE'
+        ) ?? null;
+      return {
+        order: sanitizeOrderForCustomer(ord),
+        paymentRequest: req ? sanitizePaymentRequestForCustomer(req) : null,
+        trackingSteps: buildCustomerTrackingSteps(ord, req),
+      };
+    });
+  });
+}
+
+export async function findMatchingOrderForGuestOtp(
+  orderRef: string,
+  phone: string
+): Promise<{ matched: true; orderNumber: string; phone: string } | { matched: false }> {
+  const normRef = normalizeLookupRef(orderRef);
+  const normPhone = normalizePhoneDigits(phone);
+  if (!normRef || !/^[6-9][0-9]{9}$/.test(normPhone)) {
+    return { matched: false };
+  }
+
+  return await withStoreLock(async (store) => {
+    const order = store.orders.find(
+      (o) =>
+        normalizeLookupRef(o.id) === normRef ||
+        normalizeLookupRef(o.orderNumber) === normRef
+    );
+    if (!order) return { matched: false as const };
+    const orderPhone = normalizePhoneDigits(order.customerPhone || order.shippingAddress?.phone);
+    if (orderPhone !== normPhone) {
+      return { matched: false as const };
+    }
+    return {
+      matched: true as const,
+      orderNumber: order.orderNumber,
+      phone: orderPhone,
+    };
+  });
+}
+
 export async function getOrderPaymentSnapshot(orderId: string) {
   return await withStoreLock(async (store) => {
     const order = store.orders.find(
@@ -952,10 +1299,15 @@ export async function getOrderPaymentSnapshot(orderId: string) {
     const paymentRequests = store.paymentRequests
       .filter((r) => r.orderId === order.id)
       .map(sanitizePaymentRequestForCustomer);
+    const primaryReq =
+      store.paymentRequests.find(
+        (r) => r.orderId === order.id && r.purpose !== 'COD_BALANCE'
+      ) ?? null;
 
     return {
       order: sanitizeOrderForCustomer(order),
       paymentRequests,
+      trackingSteps: buildCustomerTrackingSteps(order, primaryReq),
       codPolicy: store.codPolicy,
       beneficiary: getPublicBeneficiarySummary(),
     };
@@ -965,26 +1317,12 @@ export async function getOrderPaymentSnapshot(orderId: string) {
 export async function listOrdersForCustomerSession(input: {
   customerId: string;
   customerEmail?: string | null;
+  verifiedPhone?: string | null;
 }) {
-  return await withStoreLock(async (store) => {
-    const normalizedEmail = input.customerEmail?.trim().toLowerCase() || null;
-    const matched = store.orders.filter(
-      (o) =>
-        o.customerId === input.customerId ||
-        (normalizedEmail !== null &&
-          o.customerEmail?.trim().toLowerCase() === normalizedEmail)
-    );
-
-    return matched.map((ord) => {
-      const req =
-        store.paymentRequests.find(
-          (r) => r.orderId === ord.id && r.purpose !== 'COD_BALANCE'
-        ) ?? null;
-      return {
-        order: sanitizeOrderForCustomer(ord),
-        paymentRequest: req ? sanitizePaymentRequestForCustomer(req) : null,
-      };
-    });
+  return await listAuthorizedOrdersForCaller({
+    customerId: input.customerId,
+    customerEmail: input.customerEmail,
+    verifiedCustomerPhone: input.verifiedPhone,
   });
 }
 
