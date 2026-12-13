@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+**/.next
+**/dist
+.env
+.env.*
+!.env.example
+!.env.template
+design-previews
+Reference
+Reference docs
+Reference Images
+scratch
+tmp
+*.log
