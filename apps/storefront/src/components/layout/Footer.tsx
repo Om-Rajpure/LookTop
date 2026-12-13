@@ -122,7 +122,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/returns-policy" className="hover:text-looktop-ivory transition-colors">
+                <Link href="/returns" className="hover:text-looktop-ivory transition-colors">
                   Returns & Refunds Policy
                 </Link>
               </li>

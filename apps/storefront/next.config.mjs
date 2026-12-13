@@ -7,7 +7,7 @@ const cspDirectives = [
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://looktop.in https://*.looktop.in https://www.google-analytics.com https://www.googletagmanager.com" +
+  "img-src 'self' data: blob: https://looktop.in https://*.looktop.in https://images.unsplash.com https://www.google-analytics.com https://www.googletagmanager.com" +
     (mediaCdnHost ? ` https://${mediaCdnHost}` : ''),
   "connect-src 'self' https://looktop.in https://*.looktop.in https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
   "frame-ancestors 'none'",
@@ -23,6 +23,7 @@ const nextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'looktop.in' },
       { protocol: 'https', hostname: '*.looktop.in' },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
       ...(mediaCdnHost ? [{ protocol: 'https', hostname: mediaCdnHost }] : []),
     ],
   },

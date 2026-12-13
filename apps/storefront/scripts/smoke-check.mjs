@@ -12,7 +12,7 @@ async function runSmoke() {
   assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
   assert.ok(home.headers.get('content-security-policy'), 'CSP header must be present');
 
-  // 2. Robots & Sitemap
+  // 2. Robots, Sitemap, & Public Policy Pages
   const robots = await fetch(`${BASE_URL}/robots.txt`);
   assert.equal(robots.status, 200);
   const robotsText = await robots.text();
@@ -22,6 +22,11 @@ async function runSmoke() {
   assert.equal(sitemap.status, 200);
   const sitemapText = await sitemap.text();
   assert.ok(sitemapText.includes('/collections/watches'));
+
+  for (const route of ['/shipping-policy', '/returns', '/faq', '/privacy-policy', '/terms']) {
+    const r = await fetch(`${BASE_URL}${route}`);
+    assert.equal(r.status, 200, `Expected ${route} to return HTTP 200`);
+  }
 
   // 3. Health & Catalog API
   const health = await fetch(`${BASE_URL}/api/health`);
