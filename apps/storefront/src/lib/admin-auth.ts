@@ -10,6 +10,18 @@ import {
   type AdminPermission,
   type AdminRole,
 } from '@/lib/admin-rbac';
+import {
+  extractClientIp,
+  getRuntimeSecret,
+  hashPasswordScrypt,
+  isHttpsRequest,
+  parseCookieValue,
+  resolveConfiguredDataPath,
+  validatePasswordStrength,
+  verifyPasswordScrypt,
+} from '@/lib/security-utils';
+
+export { extractClientIp, isHttpsRequest };
 
 export const ADMIN_SESSION_COOKIE = 'looktop_admin_session';
 export const ADMIN_CSRF_COOKIE = 'looktop_admin_csrf';
@@ -22,25 +34,11 @@ const RATE_LIMIT_MAX_FAILURES = 5;
 
 const ADMIN_STORE_FILE = path.join(os.tmpdir(), 'looktop-admin-auth-store.json');
 
-// Runtime fallback secret only when server env does not supply LOOKTOP_ADMIN_SESSION_SECRET.
-// Stored on globalThis so Next.js route workers in the same Node process share the key.
-const globalWithAdminSecret = globalThis as typeof globalThis & {
-  __looktopAdminRuntimeSecret?: string;
-};
-
 function getSessionSigningSecret(): string {
-  const envSecret =
-    process.env.LOOKTOP_ADMIN_SESSION_SECRET?.trim() ||
-    process.env.JWT_SECRET?.trim();
-  if (envSecret && envSecret.length >= 16) {
-    return envSecret;
-  }
-  if (!globalWithAdminSecret.__looktopAdminRuntimeSecret) {
-    globalWithAdminSecret.__looktopAdminRuntimeSecret = crypto
-      .randomBytes(32)
-      .toString('hex');
-  }
-  return globalWithAdminSecret.__looktopAdminRuntimeSecret;
+  return getRuntimeSecret(
+    ['LOOKTOP_ADMIN_SESSION_SECRET', 'JWT_SECRET'],
+    'looktop_admin_session_secret'
+  );
 }
 
 export function getInitialAdminEmail(): string {
@@ -139,41 +137,23 @@ export interface AuthenticatedAdminContext {
 }
 
 export function hashAdminPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${derived}`;
+  return hashPasswordScrypt(password);
 }
 
 export function verifyAdminPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') {
-    return false;
-  }
-  const [, saltHex, hashHex] = parts;
-  if (!saltHex || !hashHex) return false;
-  try {
-    const derived = crypto.scryptSync(password, saltHex, 64);
-    const expected = Buffer.from(hashHex, 'hex');
-    if (derived.length !== expected.length) return false;
-    return crypto.timingSafeEqual(derived, expected);
-  } catch {
-    return false;
-  }
+  return verifyPasswordScrypt(password, storedHash);
 }
 
 export function validateStrongPassword(password: string): string | null {
   if (typeof password !== 'string' || password.length < 10) {
     return 'Password must be at least 10 characters long.';
   }
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-    return 'Password must include uppercase, lowercase, and numeric characters.';
-  }
-  return null;
+  return validatePasswordStrength(password, ['looktop', 'admin']);
 }
 
 function getConfiguredEnvOwnerHash(): string | null {
   const rawHash = process.env.LOOKTOP_ADMIN_PASSWORD_HASH?.trim();
-  if (rawHash && rawHash.startsWith('scrypt:')) {
+  if (rawHash && (rawHash.startsWith('scrypt:') || rawHash.startsWith('scrypt_n16384:'))) {
     return rawHash;
   }
   const rawPlain = process.env.LOOKTOP_ADMIN_PASSWORD?.trim();
@@ -276,9 +256,10 @@ async function withAdminStoreLock<T>(
   fn: (store: AdminAuthStoreData) => Promise<T> | T
 ): Promise<T> {
   const next = adminStoreQueue.then(async () => {
+    const storeFile = resolveConfiguredDataPath('looktop-admin-auth-store.json', ADMIN_STORE_FILE);
     let store: AdminAuthStoreData;
     try {
-      const raw = await fs.readFile(ADMIN_STORE_FILE, 'utf8');
+      const raw = await fs.readFile(storeFile, 'utf8');
       store = JSON.parse(raw) as AdminAuthStoreData;
       if (!Array.isArray(store.staffAccounts)) {
         store = createInitialStore();
@@ -308,9 +289,9 @@ async function withAdminStoreLock<T>(
 
     const result = await fn(store);
 
-    const tmpFile = `${ADMIN_STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    const tmpFile = `${storeFile}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fs.writeFile(tmpFile, JSON.stringify(store, null, 2), 'utf8');
-    await fs.rename(tmpFile, ADMIN_STORE_FILE);
+    await fs.rename(tmpFile, storeFile);
     return result;
   });
 
@@ -378,41 +359,9 @@ function verifySignedToken(token: string | undefined): { sid: string; exp: numbe
   }
 }
 
-export function extractClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || 'unknown';
-  }
-  return request.headers.get('x-real-ip')?.trim() || '127.0.0.1';
-}
-
 function hashUserAgent(request: Request): string {
   const ua = request.headers.get('user-agent') || 'unknown';
   return crypto.createHash('sha256').update(ua).digest('hex').slice(0, 24);
-}
-
-export function isHttpsRequest(request: Request): boolean {
-  const proto = request.headers.get('x-forwarded-proto');
-  if (proto) return proto.split(',')[0]?.trim() === 'https';
-  try {
-    return new URL(request.url).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function parseCookieValue(cookieHeader: string | null, name: string): string | undefined {
-  if (!cookieHeader) return undefined;
-  const parts = cookieHeader.split(';');
-  for (const part of parts) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    if (key === name) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
-    }
-  }
-  return undefined;
 }
 
 function resolveAccountPasswordHash(staff: StaffAccountRecord): string | null {
@@ -1020,7 +969,7 @@ export async function changeAdminPassword(input: {
   newPassword: string;
   ipAddress: string;
 }): Promise<
-  | { ok: true; newSessionToken: string; expiresAt: number }
+  | { ok: true; newSessionToken: string; newCsrfToken: string; expiresAt: number }
   | { ok: false; status: number; code: string; message: string }
 > {
   const policyError = validateStrongPassword(input.newPassword);
@@ -1061,21 +1010,30 @@ export async function changeAdminPassword(input: {
     staff.passwordUpdatedAt = new Date(now).toISOString();
     staff.updatedAt = staff.passwordUpdatedAt;
 
-    // Revoke all other active sessions for this user and extend current session
-    let currentSession: AdminSessionRecord | undefined;
+    // Revoke ALL prior sessions including current session ID and rotate cleanly
     for (const s of store.sessions) {
       if (s.staffId === staff.id && !s.revokedAt) {
-        if (s.id === input.context.sessionId) {
-          currentSession = s;
-          s.lastStepUpAt = now;
-        } else {
-          s.revokedAt = now;
-        }
+        s.revokedAt = now;
       }
     }
 
-    const expiresAt = currentSession?.expiresAt ?? now + SESSION_TTL_MS;
-    const newSessionToken = signSessionToken(input.context.sessionId, expiresAt);
+    const newSid = crypto.randomUUID();
+    const newCsrfToken = crypto.randomBytes(24).toString('base64url');
+    const expiresAt = now + SESSION_TTL_MS;
+    store.sessions.unshift({
+      id: newSid,
+      staffId: staff.id,
+      activeRole: input.context.activeRole,
+      csrfToken: newCsrfToken,
+      ipAddress: input.ipAddress,
+      userAgentHash: '',
+      lastStepUpAt: now,
+      revokedAt: null,
+      lastActiveAt: now,
+      expiresAt,
+      createdAt: now,
+    });
+    const newSessionToken = signSessionToken(newSid, expiresAt);
 
     appendAudit(store, {
       actorStaffId: staff.id,
@@ -1089,7 +1047,7 @@ export async function changeAdminPassword(input: {
       ipAddress: input.ipAddress,
     });
 
-    return { ok: true, newSessionToken, expiresAt };
+    return { ok: true, newSessionToken, newCsrfToken, expiresAt };
   });
 }
 
@@ -1277,6 +1235,15 @@ export async function updateStaffMemberRoles(input: {
     if (input.newPassword) {
       staff.passwordHash = hashAdminPassword(input.newPassword);
       staff.passwordUpdatedAt = new Date().toISOString();
+    }
+
+    if (input.newPassword || input.assignedRoles) {
+      const nowRevoke = Date.now();
+      for (const s of store.sessions) {
+        if (s.staffId === staff.id && !s.revokedAt) {
+          s.revokedAt = nowRevoke;
+        }
+      }
     }
 
     staff.updatedAt = new Date().toISOString();

@@ -56,6 +56,7 @@ export async function DELETE(
 ) {
   const auth = await authorizeAdminRequest(request, {
     requiredPermission: 'catalog:delete',
+    requireStepUp: true,
   });
   if (!auth.authorized) {
     return NextResponse.json(

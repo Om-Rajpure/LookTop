@@ -59,11 +59,13 @@ async function tryMedusaWishlistRequest(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
+    const internalSecret = process.env.LOOKTOP_INTERNAL_API_SECRET?.trim();
     const res = await fetch(`${MEDUSA_BACKEND_URL}${endpoint}`, {
       method,
       headers: {
         'Content-Type': 'application/json',
         'x-looktop-customer-id': customerId,
+        ...(internalSecret ? { 'x-looktop-internal-secret': internalSecret } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,

@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
+import { hasVerifiedInternalBffAccess } from '../../../../lib/internal-auth';
 
 interface WishlistRecord {
   id: string;
@@ -23,7 +24,10 @@ function resolveAuthenticatedCustomerId(req: MedusaRequest): string | null {
   const actorId = (req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id;
   if (actorId) return actorId;
 
-  // Trusted internal BFF header verified with shared secret or local dev header
+  // Accept internal BFF header ONLY when verified with LOOKTOP_INTERNAL_API_SECRET
+  if (!hasVerifiedInternalBffAccess(req)) {
+    return null;
+  }
   const customerIdHeader = req.headers['x-looktop-customer-id'];
   if (typeof customerIdHeader === 'string' && customerIdHeader.trim().length > 0) {
     return customerIdHeader.trim();

@@ -1,21 +1,23 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
 import { StaffRole } from '@looktop/config';
+import { hasVerifiedInternalBffAccess } from '../../../../lib/internal-auth';
 import { SEED_STAFF_USERS } from '../../../../scripts/seed';
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
-  const activeRoleHeader = req.headers['x-active-role'] as StaffRole;
-  const emailHeader = (req.headers['x-staff-email'] as string) || '';
+  if (!hasVerifiedInternalBffAccess(req)) {
+    return res.status(401).json({
+      error: { code: 'ADMIN_AUTH_REQUIRED', message: 'Verified admin session required.' },
+    });
+  }
 
-  const caller =
-    SEED_STAFF_USERS.find((u) => u.email === emailHeader) ||
-    SEED_STAFF_USERS.find((u) => u.activeRole === 'ADMIN')!;
+  const emailHeader = (req.headers['x-staff-email'] as string)?.trim().toLowerCase() || '';
+  const caller = SEED_STAFF_USERS.find((u) => u.email.toLowerCase() === emailHeader);
 
-  // SECURITY ENFORCEMENT: Team & Role Access is strictly restricted to ADMIN role
-  if (caller.activeRole !== 'ADMIN' && activeRoleHeader !== 'ADMIN') {
+  if (!caller || caller.activeRole !== 'ADMIN' || !caller.assignedRoles.includes('ADMIN')) {
     return res.status(403).json({
       error: {
         code: 'ADMIN_ROLE_REQUIRED',
-        message: 'Access to Team & Role Access is strictly restricted to active Admin workspace context.',
+        message: 'Access to Team & Role Access is strictly restricted to Admin context.',
       },
     });
   }
@@ -33,22 +35,24 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
 };
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
+  if (!hasVerifiedInternalBffAccess(req)) {
+    return res.status(401).json({
+      error: { code: 'ADMIN_AUTH_REQUIRED', message: 'Verified admin session required.' },
+    });
+  }
+
   const { staff_id, assigned_roles } = req.body as {
     staff_id?: string;
     assigned_roles?: StaffRole[];
   };
-  const activeRoleHeader = req.headers['x-active-role'] as StaffRole;
-  const emailHeader = (req.headers['x-staff-email'] as string) || '';
+  const emailHeader = (req.headers['x-staff-email'] as string)?.trim().toLowerCase() || '';
+  const caller = SEED_STAFF_USERS.find((u) => u.email.toLowerCase() === emailHeader);
 
-  const caller =
-    SEED_STAFF_USERS.find((u) => u.email === emailHeader) ||
-    SEED_STAFF_USERS.find((u) => u.activeRole === 'ADMIN')!;
-
-  if (caller.activeRole !== 'ADMIN' && activeRoleHeader !== 'ADMIN') {
+  if (!caller || caller.activeRole !== 'ADMIN' || !caller.assignedRoles.includes('ADMIN')) {
     return res.status(403).json({
       error: {
         code: 'ADMIN_ROLE_REQUIRED',
-        message: 'Modifying team roles is strictly restricted to active Admin workspace context.',
+        message: 'Modifying team roles is strictly restricted to active Admin context.',
       },
     });
   }
@@ -69,15 +73,10 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     });
   }
 
-  // Security check: cannot revoke all roles
   target.assignedRoles = assigned_roles;
   if (!target.assignedRoles.includes(target.activeRole)) {
-    target.activeRole = target.assignedRoles[0]; // Reset active role if current role was revoked
+    target.activeRole = target.assignedRoles[0];
   }
-
-  console.log(
-    `[Audit Log - Role Assignment] Admin ${caller.email} updated roles for ${target.email} to [${assigned_roles.join(', ')}]`
-  );
 
   return res.status(200).json({
     message: `Roles for ${target.fullName} successfully updated.`,

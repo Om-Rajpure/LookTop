@@ -3,10 +3,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 
-function hashScrypt(password) {
+const WEAK_PASSWORDS = new Set([
+  'password123',
+  'admin12345',
+  'looktop123',
+  'welcome123',
+  'changeme123',
+]);
+
+function hashScryptStrong(password) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `scrypt:${salt}:${derived}`;
+  const derived = crypto
+    .scryptSync(password, salt, 64, {
+      N: 16384,
+      r: 8,
+      p: 1,
+      maxmem: 32 * 1024 * 1024,
+    })
+    .toString('hex');
+  return `scrypt_n16384:${salt}:${derived}`;
 }
 
 async function main() {
@@ -17,12 +32,19 @@ async function main() {
   const password = await rl.question('Enter new LookTop Admin password (min 10 chars, upper+lower+number): ');
   rl.close();
 
-  if (password.length < 10 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-    console.error('Password does not meet complexity policy.');
+  if (
+    password.length < 10 ||
+    !/[A-Z]/.test(password) ||
+    !/[a-z]/.test(password) ||
+    !/[0-9]/.test(password) ||
+    WEAK_PASSWORDS.has(password.toLowerCase()) ||
+    password.toLowerCase().includes('looktop')
+  ) {
+    console.error('Password does not meet security policy (min 10 chars, upper+lower+number, no common or brand words).');
     process.exit(1);
   }
 
-  const hash = hashScrypt(password);
+  const hash = hashScryptStrong(password);
   const envPath = path.resolve(process.cwd(), '.env.local');
   let contents = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
   const line = `LOOKTOP_ADMIN_PASSWORD_HASH="${hash}"`;

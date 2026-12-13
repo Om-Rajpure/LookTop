@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from '@medusajs/framework/http';
+import { hasVerifiedInternalBffAccess } from '../../../../../lib/internal-auth';
 
 interface WishlistRecord {
   id: string;
@@ -20,7 +21,7 @@ interface LookTopWishlistService {
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const actorId = (req as { auth_context?: { actor_id?: string } }).auth_context?.actor_id;
-  const headerId = req.headers['x-looktop-customer-id'];
+  const headerId = hasVerifiedInternalBffAccess(req) ? req.headers['x-looktop-customer-id'] : undefined;
   const customerId = actorId || (typeof headerId === 'string' ? headerId.trim() : '');
 
   if (!customerId) {

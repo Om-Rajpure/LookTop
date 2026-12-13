@@ -4,16 +4,6 @@ import { authorizeAdminRequest, extractClientIp } from '@/lib/admin-auth';
 import { bulkUpdateCmsProducts } from '@/lib/catalog-store';
 
 export async function POST(request: Request) {
-  const auth = await authorizeAdminRequest(request, {
-    requiredPermission: 'catalog:write',
-  });
-  if (!auth.authorized) {
-    return NextResponse.json(
-      { error: { code: auth.code, message: auth.message } },
-      { status: auth.status }
-    );
-  }
-
   let body: {
     action?: 'publish' | 'unpublish' | 'archive' | 'set_category' | 'adjust_stock';
     productIds?: string[];
@@ -33,6 +23,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: { code: 'ACTION_REQUIRED', message: 'Bulk action type is required.' } },
       { status: 400 }
+    );
+  }
+
+  const needsStepUp = body.action === 'archive';
+  const auth = await authorizeAdminRequest(request, {
+    requiredPermission: 'catalog:write',
+    requireStepUp: needsStepUp,
+  });
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: { code: auth.code, message: auth.message } },
+      { status: auth.status }
     );
   }
 

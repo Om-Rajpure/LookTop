@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  ADMIN_CSRF_COOKIE,
   ADMIN_SESSION_COOKIE,
   authorizeAdminRequest,
   changeAdminPassword,
@@ -10,6 +11,7 @@ import {
 export async function POST(request: Request) {
   const auth = await authorizeAdminRequest(request, {
     requiredPermission: 'security:manage',
+    requireStepUp: true,
   });
   if (!auth.authorized) {
     return NextResponse.json(
@@ -56,6 +58,15 @@ export async function POST(request: Request) {
     name: ADMIN_SESSION_COOKIE,
     value: res.newSessionToken,
     httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/',
+    maxAge: maxAgeSeconds,
+  });
+  response.cookies.set({
+    name: ADMIN_CSRF_COOKIE,
+    value: res.newCsrfToken,
+    httpOnly: false,
     sameSite: 'lax',
     secure,
     path: '/',
