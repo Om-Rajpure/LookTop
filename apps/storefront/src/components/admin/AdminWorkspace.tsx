@@ -13,7 +13,9 @@ import {
   roleHasPermission,
   type AdminRole,
 } from '@/lib/admin-rbac';
-import PaymentManagementPanel from '@/components/dashboard/PaymentManagementPanel';
+import PaymentManagementPanel, {
+  type PaymentTabId,
+} from '@/components/dashboard/PaymentManagementPanel';
 import ProductManagementPanel from '@/components/admin/ProductManagementPanel';
 import StoreManagementPanel from '@/components/admin/StoreManagementPanel';
 import OrdersManagementPanel from '@/components/admin/OrdersManagementPanel';
@@ -106,6 +108,7 @@ export default function AdminWorkspace({
   const router = useRouter();
   const [staff, setStaff] = useState<AdminSessionStaff>(initialStaff);
   const [activeNavId, setActiveNavId] = useState<string>('overview-dashboard');
+  const [paymentsTab, setPaymentsTab] = useState<PaymentTabId>('all');
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     overview: true,
     catalogue: true,
@@ -177,8 +180,70 @@ export default function AdminWorkspace({
     };
   }, [activeNavId]);
 
-  const handleSelectNav = (groupId: string, itemId: string) => {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const mod = params.get('module')?.trim() || '';
+    const tabParam = params.get('tab')?.trim() as PaymentTabId | null;
+
+    const legacyPaymentTabMap: Record<string, PaymentTabId> = {
+      'payments-overview': 'all',
+      'payments-upi': 'upi',
+      'payments-bank': 'bank',
+      'payments-verification': 'verification',
+      'payments-cod-advances': 'cod_advances',
+      'payments-cod-collections': 'cod_collections',
+      'payments-refunds': 'refunds',
+      'payments-reconciliation': 'reconciliation',
+      'payments-management': tabParam || 'all',
+    };
+
+    if (mod && legacyPaymentTabMap[mod]) {
+      const targetTab = legacyPaymentTabMap[mod];
+      setActiveNavId('payments-management');
+      setPaymentsTab(targetTab);
+      setOpenGroups((prev) => ({ ...prev, payments: true }));
+      if (mod !== 'payments-management') {
+        const nextUrl = `/admin?module=payments-management&tab=${targetTab}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+      return;
+    }
+
+    if (mod) {
+      for (const grp of ADMIN_NAV_GROUPS) {
+        const found = grp.items.find((i) => i.id === mod);
+        if (found && roleHasAnyPermission(staff.activeRole, found.requiredPermissions)) {
+          setActiveNavId(found.id);
+          setOpenGroups((prev) => ({ ...prev, [grp.id]: true }));
+          break;
+        }
+      }
+    }
+  }, [staff.activeRole]);
+
+  const syncUrlParams = (moduleId: string, tab?: PaymentTabId) => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    if (moduleId !== 'overview-dashboard') {
+      params.set('module', moduleId);
+    }
+    if (moduleId === 'payments-management' && tab && tab !== 'all') {
+      params.set('tab', tab);
+    }
+    const qs = params.toString();
+    window.history.replaceState(null, '', qs ? `/admin?${qs}` : '/admin');
+  };
+
+  const handleSelectNav = (groupId: string, itemId: string, tab?: PaymentTabId) => {
     setActiveNavId(itemId);
+    if (itemId === 'payments-management') {
+      const nextTab = tab ?? 'all';
+      setPaymentsTab(nextTab);
+      syncUrlParams(itemId, nextTab);
+    } else {
+      syncUrlParams(itemId);
+    }
     setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
     setMobileNavOpen(false);
   };
@@ -648,13 +713,15 @@ export default function AdminWorkspace({
                     {roleHasPermission(staff.activeRole, 'payments:read') && (
                       <button
                         type="button"
-                        onClick={() => handleSelectNav('payments', 'payments-verification')}
+                        onClick={() =>
+                          handleSelectNav('payments', 'payments-management', 'verification')
+                        }
                         className="p-3.5 rounded-xl bg-black border border-stone-800 hover:border-looktop-orange text-left transition-colors"
                       >
                         <CreditCard className="w-4 h-4 text-looktop-orange mb-1.5" />
-                        <p className="text-xs font-bold text-white">Payments &amp; ₹100 COD</p>
+                        <p className="text-xs font-bold text-white">Payments Management</p>
                         <p className="text-[11px] text-stone-400 mt-0.5">
-                          Verify UTRs &amp; reconcile COD balances
+                          UPI, Bank Transfers, ₹100 COD, Refunds &amp; Reconciliation
                         </p>
                       </button>
                     )}
@@ -735,10 +802,13 @@ export default function AdminWorkspace({
                         : 'Insufficient permissions to inspect payment queue.'}
                     </p>
                   </div>
-                  {roleHasPermission(staff.activeRole, 'payments:verify') && (
+                  {(roleHasPermission(staff.activeRole, 'payments:verify') ||
+                    roleHasPermission(staff.activeRole, 'payments:read')) && (
                     <button
                       type="button"
-                      onClick={() => handleSelectNav('payments', 'payments-verification')}
+                      onClick={() =>
+                        handleSelectNav('payments', 'payments-management', 'verification')
+                      }
                       className="px-3 py-1.5 rounded-lg bg-looktop-orange text-white font-bold shrink-0"
                     >
                       Open Queue
@@ -759,15 +829,19 @@ export default function AdminWorkspace({
             </div>
           )}
 
-          {/* 3. PAYMENTS & COD MANAGEMENT */}
+          {/* 3. UNIFIED PAYMENTS MANAGEMENT WORKSPACE */}
           {isPaymentsRoute && (
-            <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-xl">
-              <PaymentManagementPanel
-                staffEmail={staff.email}
-                staffRole={staff.activeRole}
-                onRequireStepUp={() => setStepUpOpen(true)}
-              />
-            </div>
+            <PaymentManagementPanel
+              staffEmail={staff.email}
+              staffRole={staff.activeRole}
+              initialTab={paymentsTab}
+              onTabChange={(tab) => {
+                setPaymentsTab(tab);
+                syncUrlParams('payments-management', tab);
+              }}
+              onRequireStepUp={() => setStepUpOpen(true)}
+              onPaymentsUpdated={loadOverview}
+            />
           )}
 
           {/* 4. SYSTEM: STAFF MANAGEMENT */}

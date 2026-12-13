@@ -8,9 +8,14 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ paymentRequestId: string }> }
 ) {
-  const auth = await authorizeStaffRequest(request, {
-    requiredPermission: 'payments:verify',
+  let auth = await authorizeStaffRequest(request, {
+    requiredPermission: 'payments:request_info',
   });
+  if (!auth.authorized && auth.code === 'FORBIDDEN') {
+    auth = await authorizeStaffRequest(request, {
+      requiredPermission: 'payments:verify',
+    });
+  }
   if (!auth.authorized) {
     return NextResponse.json(
       { error: { code: auth.code, message: auth.message } },

@@ -32,6 +32,7 @@ export type AdminPermission =
   | 'orders:delivery'
   | 'orders:returns'
   | 'payments:read'
+  | 'payments:request_info'
   | 'payments:verify'
   | 'payments:refund'
   | 'payments:cod_collect'
@@ -116,6 +117,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     'orders:delivery',
     'orders:returns',
     'payments:read',
+    'payments:request_info',
     'payments:verify',
     'payments:refund',
     'payments:cod_collect',
@@ -154,6 +156,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     'reviews:moderate',
     'orders:read',
     'orders:returns',
+    'payments:read',
+    'payments:request_info',
     'customers:read',
   ],
   INVENTORY_MANAGER: [
@@ -246,14 +250,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'PAYMENTS',
     iconName: 'CreditCard',
     items: [
-      { id: 'payments-overview', label: 'Payment Overview', requiredPermissions: ['payments:read'], phase: 'A' },
-      { id: 'payments-upi', label: 'UPI Payments', requiredPermissions: ['payments:read'], phase: 'A' },
-      { id: 'payments-bank', label: 'Bank Transfers', requiredPermissions: ['payments:read'], phase: 'A' },
-      { id: 'payments-verification', label: 'Payment Verification', requiredPermissions: ['payments:verify'], phase: 'A' },
-      { id: 'payments-cod-advances', label: 'COD Advances', requiredPermissions: ['payments:read'], phase: 'A' },
-      { id: 'payments-cod-collections', label: 'COD Collections', requiredPermissions: ['payments:cod_collect'], phase: 'A' },
-      { id: 'payments-refunds', label: 'Refunds', requiredPermissions: ['payments:refund'], phase: 'A' },
-      { id: 'payments-reconciliation', label: 'Reconciliation', requiredPermissions: ['payments:verify'], phase: 'A' },
+      { id: 'payments-management', label: 'Payments Management', requiredPermissions: ['payments:read'], phase: 'A' },
     ],
   },
   {
