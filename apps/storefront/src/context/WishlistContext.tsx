@@ -16,8 +16,12 @@ const GUEST_WISHLIST_KEY = 'looktop_guest_wishlist';
 
 export interface CustomerProfile {
   id: string;
-  email: string;
+  phone: string;
+  maskedPhone: string;
+  email: string | null;
   name: string;
+  phoneVerified: boolean;
+  hasPassword: boolean;
 }
 
 export interface WishlistRecord {
@@ -32,6 +36,14 @@ export interface ResolvedWishlistItem {
   addedAt: string;
 }
 
+interface AuthResult {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  message?: string;
+  retryAfterSeconds?: number;
+}
+
 interface WishlistContextType {
   items: ResolvedWishlistItem[];
   count: number;
@@ -41,10 +53,24 @@ interface WishlistContextType {
   isWishlisted: (productId: string) => boolean;
   toggleWishlist: (productId: string, variantId?: string) => Promise<boolean>;
   removeFromWishlist: (productId: string) => Promise<void>;
-  loginCustomer: (
-    email: string,
-    name?: string
-  ) => Promise<{ ok: boolean; error?: string }>;
+  requestCustomerOtp: (
+    phone: string,
+    purpose: 'CUSTOMER_LOGIN' | 'CUSTOMER_REGISTER' | 'PASSWORD_RESET'
+  ) => Promise<AuthResult & { maskedPhone?: string; expiresInMinutes?: number }>;
+  verifyOtpAndSignIn: (input: {
+    phone: string;
+    otp: string;
+    mode: 'LOGIN' | 'REGISTER';
+    name?: string;
+    email?: string;
+    password?: string;
+  }) => Promise<AuthResult>;
+  loginWithPassword: (phone: string, password: string) => Promise<AuthResult>;
+  resetPasswordWithOtp: (input: {
+    phone: string;
+    otp: string;
+    newPassword: string;
+  }) => Promise<AuthResult>;
   logoutCustomer: () => Promise<void>;
 }
 
@@ -91,6 +117,25 @@ function readGuestWishlistFromStorage(): WishlistRecord[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as WishlistRecord[];
     return Array.isArray(parsed) ? deduplicateRecords(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+function readGuestCartSnapshot(): Array<{ product_id: string; variant_id: string; quantity: number }> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem('looktop_cart');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Array<{ id?: string; variantId?: string; quantity?: number }>;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((i) => typeof i?.id === 'string' && typeof i?.variantId === 'string' && typeof i?.quantity === 'number')
+      .map((i) => ({
+        product_id: i.id!,
+        variant_id: i.variantId!,
+        quantity: i.quantity!,
+      }));
   } catch {
     return [];
   }
@@ -162,10 +207,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, []);
 
-  const wishlistedIdSet = useMemo(
-    () => new Set(records.map((r) => r.productId)),
-    [records]
-  );
+  const wishlistedIdSet = useMemo(() => new Set(records.map((r) => r.productId)), [records]);
 
   const items = useMemo<ResolvedWishlistItem[]>(() => {
     const resolved: ResolvedWishlistItem[] = [];
@@ -173,9 +215,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const product = PRODUCTS_BY_ID.get(record.productId);
       if (!product) continue;
       const variant =
-        (record.variantId
-          ? product.variants.find((v) => v.id === record.variantId)
-          : undefined) ??
+        (record.variantId ? product.variants.find((v) => v.id === record.variantId) : undefined) ??
         product.variants.find((v) => v.id === product.variantId) ??
         product.variants[0] ?? {
           id: product.variantId,
@@ -289,64 +329,197 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [addRecord, removeFromWishlist, wishlistedIdSet]
   );
 
-  const loginCustomer = useCallback(async (email: string, name?: string) => {
-    setIsLoading(true);
-    try {
-      const guestSnapshot = readGuestWishlistFromStorage();
-
-      const loginRes = await fetch('/api/store/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name }),
-      });
-      const loginPayload = (await loginRes.json()) as {
-        customer?: CustomerProfile;
-        error?: { message?: string };
-      };
-
-      if (!loginRes.ok || !loginPayload.customer) {
-        return {
-          ok: false,
-          error: loginPayload.error?.message || 'Unable to sign in.',
-        };
+  const finalizeSignedInState = useCallback(
+    (payload: {
+      customer: CustomerProfile;
+      wishlistItems?: WishlistRecord[];
+      cartItems?: Array<{ productId: string; variantId: string; quantity: number }>;
+    }) => {
+      setCustomer(payload.customer);
+      setRecords(deduplicateRecords(payload.wishlistItems ?? []));
+      clearGuestWishlistStorage();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('looktop:auth-changed', {
+            detail: { customer: payload.customer, cartItems: payload.cartItems ?? [] },
+          })
+        );
       }
+    },
+    []
+  );
 
-      setCustomer(loginPayload.customer);
+  const requestCustomerOtp = useCallback(
+    async (
+      phone: string,
+      purpose: 'CUSTOMER_LOGIN' | 'CUSTOMER_REGISTER' | 'PASSWORD_RESET'
+    ) => {
+      setIsLoading(true);
+      try {
+        const res = await fetch('/api/store/auth/otp/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, purpose }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          maskedPhone?: string;
+          expiresInMinutes?: number;
+          retryAfterSeconds?: number;
+          message?: string;
+          error?: { code?: string; message?: string };
+        };
+        if (!res.ok) {
+          return {
+            ok: false,
+            code: data.error?.code,
+            error: data.error?.message || 'Unable to send verification OTP.',
+          };
+        }
+        return {
+          ok: true,
+          maskedPhone: data.maskedPhone,
+          expiresInMinutes: data.expiresInMinutes,
+          retryAfterSeconds: data.retryAfterSeconds,
+          message: data.message,
+        };
+      } catch {
+        return { ok: false, error: 'Network error while requesting OTP.' };
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    []
+  );
 
-      if (guestSnapshot.length > 0) {
-        const mergeRes = await fetch('/api/store/wishlist/merge', {
+  const verifyOtpAndSignIn = useCallback(
+    async (input: {
+      phone: string;
+      otp: string;
+      mode: 'LOGIN' | 'REGISTER';
+      name?: string;
+      email?: string;
+      password?: string;
+    }) => {
+      setIsLoading(true);
+      try {
+        const guestWishlist = readGuestWishlistFromStorage().map((item) => ({
+          product_id: item.productId,
+          variant_id: item.variantId,
+        }));
+        const guestCart = readGuestCartSnapshot();
+
+        const res = await fetch('/api/store/auth/otp/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            items: guestSnapshot.map((item) => ({
-              product_id: item.productId,
-              variant_id: item.variantId,
-            })),
+            ...input,
+            guestWishlist,
+            guestCart,
           }),
         });
-        if (mergeRes.ok) {
-          const mergeData = (await mergeRes.json()) as { items?: WishlistRecord[] };
-          setRecords(deduplicateRecords(mergeData.items ?? []));
-          clearGuestWishlistStorage();
-          return { ok: true };
+        const data = (await res.json().catch(() => ({}))) as {
+          customer?: CustomerProfile;
+          wishlistItems?: WishlistRecord[];
+          cartItems?: Array<{ productId: string; variantId: string; quantity: number }>;
+          error?: { code?: string; message?: string };
+        };
+        if (!res.ok || !data.customer) {
+          return {
+            ok: false,
+            code: data.error?.code,
+            error: data.error?.message || 'Verification failed.',
+          };
         }
+        finalizeSignedInState({
+          customer: data.customer,
+          wishlistItems: data.wishlistItems,
+          cartItems: data.cartItems,
+        });
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Network error while verifying OTP.' };
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [finalizeSignedInState]
+  );
 
-      const wishlistRes = await fetch('/api/store/wishlist', { cache: 'no-store' });
-      if (wishlistRes.ok) {
-        const wishlistData = (await wishlistRes.json()) as { items?: WishlistRecord[] };
-        setRecords(deduplicateRecords(wishlistData.items ?? []));
-      } else {
-        setRecords([]);
+  const loginWithPassword = useCallback(
+    async (phone: string, password: string) => {
+      setIsLoading(true);
+      try {
+        const guestWishlist = readGuestWishlistFromStorage().map((item) => ({
+          product_id: item.productId,
+          variant_id: item.variantId,
+        }));
+        const guestCart = readGuestCartSnapshot();
+
+        const res = await fetch('/api/store/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, password, guestWishlist, guestCart }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          customer?: CustomerProfile;
+          wishlistItems?: WishlistRecord[];
+          cartItems?: Array<{ productId: string; variantId: string; quantity: number }>;
+          error?: { code?: string; message?: string };
+        };
+        if (!res.ok || !data.customer) {
+          return {
+            ok: false,
+            code: data.error?.code,
+            error: data.error?.message || 'Invalid mobile number or password.',
+          };
+        }
+        finalizeSignedInState({
+          customer: data.customer,
+          wishlistItems: data.wishlistItems,
+          cartItems: data.cartItems,
+        });
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Network error while signing in.' };
+      } finally {
+        setIsLoading(false);
       }
-      clearGuestWishlistStorage();
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Network error while signing in.' };
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    [finalizeSignedInState]
+  );
+
+  const resetPasswordWithOtp = useCallback(
+    async (input: { phone: string; otp: string; newPassword: string }) => {
+      setIsLoading(true);
+      try {
+        const res = await fetch('/api/store/auth/password/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          customer?: CustomerProfile;
+          message?: string;
+          error?: { code?: string; message?: string };
+        };
+        if (!res.ok || !data.customer) {
+          return {
+            ok: false,
+            code: data.error?.code,
+            error: data.error?.message || 'Unable to reset password.',
+          };
+        }
+        setCustomer(data.customer);
+        return { ok: true, message: data.message };
+      } catch {
+        return { ok: false, error: 'Network error while resetting password.' };
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    []
+  );
 
   const logoutCustomer = useCallback(async () => {
     setIsLoading(true);
@@ -357,6 +530,11 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setCustomer(null);
       setRecords([]);
       setIsLoading(false);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('looktop:auth-changed', { detail: { loggedOut: true } })
+        );
+      }
     }
   }, []);
 
@@ -371,7 +549,10 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         isWishlisted,
         toggleWishlist,
         removeFromWishlist,
-        loginCustomer,
+        requestCustomerOtp,
+        verifyOtpAndSignIn,
+        loginWithPassword,
+        resetPasswordWithOtp,
         logoutCustomer,
       }}
     >

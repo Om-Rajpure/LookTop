@@ -1,21 +1,24 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { cookies } from 'next/headers';
+import { issueOtpChallenge, verifyOtpChallenge } from '@/lib/otp-service';
+import {
+  getRuntimeSecret,
+  normalizeStrictIndianPhone,
+  parseCanonicalIndianMobile,
+} from '@/lib/security-utils';
 
 export const GUEST_ORDERS_COOKIE = 'looktop_guest_orders';
 export const GUEST_VERIFIED_PHONE_COOKIE = 'looktop_guest_track_phone';
 
-const GUEST_SESSION_SECRET =
-  process.env.CUSTOMER_SESSION_SECRET ||
-  process.env.JWT_SECRET ||
-  'looktop_dev_customer_session_secret_change_in_prod';
-
-const OTP_STORE_FILE = path.join(os.tmpdir(), 'looktop-track-otp-store.json');
+function getGuestSessionSecret(): string {
+  return getRuntimeSecret(
+    ['GUEST_SESSION_SECRET', 'CUSTOMER_SESSION_SECRET', 'JWT_SECRET'],
+    'looktop_guest_session_secret'
+  );
+}
 
 interface GuestOrdersTokenPayload {
-  orderRefs: string[]; // stores both order UUIDs and LT- orderNumbers created in this browser
+  orderRefs: string[];
   exp: number;
 }
 
@@ -25,21 +28,9 @@ interface GuestVerifiedPhonePayload {
   exp: number;
 }
 
-interface OtpChallengeRecord {
-  id: string;
-  orderNumber: string;
-  phone: string;
-  otpHash: string;
-  attempts: number;
-  maxAttempts: number;
-  createdAt: string;
-  expiresAt: string;
-  consumedAt: string | null;
-}
-
 function signEncoded(encoded: string): string {
   return crypto
-    .createHmac('sha256', GUEST_SESSION_SECRET)
+    .createHmac('sha256', getGuestSessionSecret())
     .update(encoded)
     .digest('base64url');
 }
@@ -71,11 +62,7 @@ function encodeSignedToken<T extends { exp: number }>(payload: T): string {
 }
 
 export function normalizeIndianPhone(raw: string): string {
-  const digits = (raw || '').replace(/[^0-9]/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return digits.slice(2);
-  }
-  return digits.slice(-10);
+  return normalizeStrictIndianPhone(raw);
 }
 
 export function normalizeOrderRef(raw: string): string {
@@ -105,92 +92,34 @@ export async function getVerifiedGuestTrackingPhone(): Promise<string | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(GUEST_VERIFIED_PHONE_COOKIE)?.value;
   const payload = verifySignedToken<GuestVerifiedPhonePayload>(raw);
-  if (!payload || !/^[6-9][0-9]{9}$/.test(payload.phone || '')) return null;
-  return payload.phone;
+  if (!payload) return null;
+  const parsed = parseCanonicalIndianMobile(payload.phone);
+  return parsed.ok ? parsed.mobile10 : null;
 }
 
 export function createVerifiedGuestPhoneToken(phone: string, orderNumber?: string): string {
+  const mobile10 = normalizeStrictIndianPhone(phone);
+  if (!mobile10) {
+    throw new Error('INVALID_INDIAN_MOBILE');
+  }
   return encodeSignedToken<GuestVerifiedPhonePayload>({
-    phone: normalizeIndianPhone(phone),
+    phone: mobile10,
     orderNumber,
-    exp: Date.now() + 24 * 60 * 60 * 1000, // 24 hours
+    exp: Date.now() + 24 * 60 * 60 * 1000,
   });
-}
-
-let otpQueue: Promise<unknown> = Promise.resolve();
-
-async function withOtpLock<T>(fn: (records: OtpChallengeRecord[]) => Promise<T>): Promise<T> {
-  const run = otpQueue.then(async () => {
-    let records: OtpChallengeRecord[] = [];
-    try {
-      const raw = await fs.readFile(OTP_STORE_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) records = parsed as OtpChallengeRecord[];
-    } catch {
-      records = [];
-    }
-    const now = Date.now();
-    records = records.filter((r) => Date.parse(r.expiresAt) > now && !r.consumedAt);
-    const result = await fn(records);
-    const tmp = `${OTP_STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(records, null, 2), 'utf8');
-    await fs.rename(tmp, OTP_STORE_FILE);
-    return result;
-  });
-  otpQueue = run.catch(() => undefined);
-  return run;
-}
-
-function hashOtp(phone: string, orderNumber: string, otp: string): string {
-  return crypto
-    .createHmac('sha256', GUEST_SESSION_SECRET)
-    .update(`${phone}:${orderNumber}:${otp}`)
-    .digest('hex');
 }
 
 export async function createTrackOtpChallenge(input: {
   orderNumber: string;
   phone: string;
-}): Promise<{
-  ok: true;
-  maskedPhone: string;
-  expiresInMinutes: number;
-  sandboxOtp?: string;
-}> {
-  const otp = String(crypto.randomInt(100000, 999999));
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
-  const normPhone = normalizeIndianPhone(input.phone);
-  const normOrder = normalizeOrderRef(input.orderNumber);
-
-  await withOtpLock(async (records) => {
-    // Invalidate prior active OTPs for same phone+order
-    for (const r of records) {
-      if (r.phone === normPhone && r.orderNumber === normOrder) {
-        r.consumedAt = now.toISOString();
-      }
-    }
-    records.unshift({
-      id: crypto.randomUUID(),
-      orderNumber: normOrder,
-      phone: normPhone,
-      otpHash: hashOtp(normPhone, normOrder, otp),
-      attempts: 0,
-      maxAttempts: 5,
-      createdAt: now.toISOString(),
-      expiresAt,
-      consumedAt: null,
-    });
+  ipAddress?: string;
+}) {
+  return await issueOtpChallenge({
+    phoneRaw: input.phone,
+    purpose: 'TRACK_ORDER',
+    orderNumber: normalizeOrderRef(input.orderNumber),
+    ipAddress: input.ipAddress || '127.0.0.1',
   });
-
-  const liveSmsEnabled = process.env.LOOKTOP_LIVE_SMS_ENABLED === 'true';
-
-  return {
-    ok: true,
-    maskedPhone: `••••••${normPhone.slice(-4)}`,
-    expiresInMinutes: 10,
-    ...(liveSmsEnabled ? {} : { sandboxOtp: otp }),
-  };
 }
 
 export async function verifyTrackOtpChallenge(input: {
@@ -198,70 +127,14 @@ export async function verifyTrackOtpChallenge(input: {
   phone: string;
   otp: string;
 }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
-  const normPhone = normalizeIndianPhone(input.phone);
-  const normOrder = normalizeOrderRef(input.orderNumber);
-  const code = (input.otp || '').trim();
-
-  if (!/^[0-9]{6}$/.test(code)) {
-    return {
-      ok: false,
-      code: 'INVALID_OTP_FORMAT',
-      message: 'Please enter the 6-digit verification OTP sent to your mobile number.',
-    };
-  }
-
-  return await withOtpLock(async (records) => {
-    const rec = records.find(
-      (r) => r.phone === normPhone && r.orderNumber === normOrder && !r.consumedAt
-    );
-    if (!rec) {
-      return {
-        ok: false,
-        code: 'OTP_EXPIRED_OR_MISSING',
-        message: 'OTP has expired or was not requested for this order. Please request a new OTP.',
-      };
-    }
-
-    if (Date.parse(rec.expiresAt) <= Date.now()) {
-      rec.consumedAt = new Date().toISOString();
-      return {
-        ok: false,
-        code: 'OTP_EXPIRED',
-        message: 'Your verification OTP has expired. Please request a fresh OTP.',
-      };
-    }
-
-    if (rec.attempts >= rec.maxAttempts) {
-      rec.consumedAt = new Date().toISOString();
-      return {
-        ok: false,
-        code: 'OTP_MAX_ATTEMPTS',
-        message: 'Too many incorrect OTP attempts. Please request a new OTP.',
-      };
-    }
-
-    const expectedHash = hashOtp(normPhone, normOrder, code);
-    const a = Buffer.from(expectedHash, 'utf8');
-    const b = Buffer.from(rec.otpHash, 'utf8');
-    const match = a.length === b.length && crypto.timingSafeEqual(a, b);
-
-    if (!match) {
-      rec.attempts += 1;
-      const remaining = Math.max(0, rec.maxAttempts - rec.attempts);
-      if (remaining === 0) {
-        rec.consumedAt = new Date().toISOString();
-      }
-      return {
-        ok: false,
-        code: 'INVALID_OTP',
-        message:
-          remaining > 0
-            ? `Incorrect OTP. ${remaining} attempt(s) remaining.`
-            : 'Too many failed OTP attempts. Please request a new OTP.',
-      };
-    }
-
-    rec.consumedAt = new Date().toISOString();
-    return { ok: true };
+  const res = await verifyOtpChallenge({
+    phoneRaw: input.phone,
+    purpose: 'TRACK_ORDER',
+    orderNumber: normalizeOrderRef(input.orderNumber),
+    otp: input.otp,
   });
+  if (!res.ok) {
+    return { ok: false, code: res.code, message: res.message };
+  }
+  return { ok: true };
 }

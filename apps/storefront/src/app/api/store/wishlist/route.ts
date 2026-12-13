@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedCustomerSession } from '@/lib/customer-session';
+import { validateSameOriginMutation } from '@/lib/security-utils';
 import {
   addCustomerWishlistItem,
   getCustomerWishlist,
@@ -20,6 +21,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const originCheck = validateSameOriginMutation(request);
+  if (!originCheck.valid) {
+    return NextResponse.json(
+      { error: { code: originCheck.code, message: originCheck.message } },
+      { status: 403 }
+    );
+  }
   const session = await getAuthenticatedCustomerSession();
   if (!session) {
     return NextResponse.json(
@@ -61,6 +69,13 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const originCheck = validateSameOriginMutation(request);
+  if (!originCheck.valid) {
+    return NextResponse.json(
+      { error: { code: originCheck.code, message: originCheck.message } },
+      { status: 403 }
+    );
+  }
   const session = await getAuthenticatedCustomerSession();
   if (!session) {
     return NextResponse.json(

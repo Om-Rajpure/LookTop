@@ -8,6 +8,11 @@ import {
   getVerifiedGuestTrackingPhone,
 } from '@/lib/guest-order-session';
 import {
+  isHttpsRequest,
+  parseCanonicalIndianMobile,
+  validateSameOriginMutation,
+} from '@/lib/security-utils';
+import {
   createOrderWithPaymentRequest,
   listAuthorizedOrdersForCaller,
   type ShippingAddressInput,
@@ -58,6 +63,14 @@ interface CreateOrderBody {
 }
 
 export async function POST(request: Request) {
+  const originCheck = validateSameOriginMutation(request);
+  if (!originCheck.valid) {
+    return NextResponse.json(
+      { error: { code: originCheck.code, message: originCheck.message } },
+      { status: 403 }
+    );
+  }
+
   let body: CreateOrderBody;
   try {
     body = (await request.json()) as CreateOrderBody;
@@ -87,18 +100,26 @@ export async function POST(request: Request) {
     body.idempotency_key?.trim() ||
     `lt_ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
+  const parsedPhone = parseCanonicalIndianMobile(body.shipping_address?.phone ?? '');
+  if (!parsedPhone.ok) {
+    return NextResponse.json(
+      { error: { code: parsedPhone.code, message: parsedPhone.message } },
+      { status: 400 }
+    );
+  }
+
   const session = await getAuthenticatedCustomerSession();
   const result = await createOrderWithPaymentRequest({
     idempotencyKey,
     customerId: session?.customerId ?? null,
     customerEmail: session?.email ?? null,
-    shippingAddress: body.shipping_address ?? {
-      fullName: '',
-      phone: '',
-      addressLine: '',
-      city: '',
-      state: '',
-      pincode: '',
+    shippingAddress: {
+      fullName: body.shipping_address?.fullName ?? '',
+      phone: parsedPhone.mobile10,
+      addressLine: body.shipping_address?.addressLine ?? '',
+      city: body.shipping_address?.city ?? '',
+      state: body.shipping_address?.state ?? '',
+      pincode: body.shipping_address?.pincode ?? '',
     },
     items: body.items ?? [],
     deliverySpeed: body.delivery_speed === 'express' ? 'express' : 'standard',
@@ -128,6 +149,7 @@ export async function POST(request: Request) {
   response.cookies.set(GUEST_ORDERS_COOKIE, guestToken, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: isHttpsRequest(request),
     path: '/',
     maxAge: 7 * 24 * 60 * 60,
   });

@@ -6,6 +6,9 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { POLICIES, type PaymentMethod } from '@looktop/config';
 import { useCart } from '@/context/CartContext';
+import { useWishlist } from '@/context/WishlistContext';
+import type { SavedCustomerAddress } from '@/lib/customer-data-store';
+import { validateIndianMobileClient } from '@/lib/phone-client';
 import { trackLookTopEvent } from '@/lib/track-event';
 import type {
   CodPolicyConfig,
@@ -55,6 +58,10 @@ interface BeneficiaryPublicSummary {
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, itemCount, subtotal, shippingFee, clearCart } = useCart();
+  const { customer } = useWishlist();
+
+  const [savedAddresses, setSavedAddresses] = useState<SavedCustomerAddress[]>([]);
+  const [saveAddressToAccount, setSaveAddressToAccount] = useState(false);
 
   const [step, setStep] = useState<'address' | 'payment' | 'pay'>('address');
   const [selectedDelivery, setSelectedDelivery] = useState<'standard' | 'express'>('standard');
@@ -106,6 +113,21 @@ export default function CheckoutPage() {
   }, []);
 
   useEffect(() => {
+    if (!customer) {
+      setSavedAddresses([]);
+      return;
+    }
+    fetch('/api/store/addresses', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.addresses)) {
+          setSavedAddresses(data.addresses as SavedCustomerAddress[]);
+        }
+      })
+      .catch(() => undefined);
+  }, [customer]);
+
+  useEffect(() => {
     if (items.length > 0 && idempotencyKey) {
       trackLookTopEvent({
         eventType: 'checkout_started',
@@ -155,8 +177,13 @@ export default function CheckoutPage() {
       setErrorMsg('Your cart is empty. Please add a product first.');
       return;
     }
-    if (!fullName.trim() || !/^[6-9][0-9]{9}$/.test(phone.trim())) {
-      setErrorMsg('Please enter your full name and a valid 10-digit Indian mobile number.');
+    const mobileCheck = validateIndianMobileClient(phone);
+    if (!fullName.trim()) {
+      setErrorMsg('Please enter your full name and delivery contact details.');
+      return;
+    }
+    if (!mobileCheck.ok) {
+      setErrorMsg(mobileCheck.message);
       return;
     }
     if (
@@ -173,6 +200,21 @@ export default function CheckoutPage() {
     if (/^9[0-9]/.test(pincode.trim())) {
       setErrorMsg('Delivery is currently unavailable for APO/FPO or restricted postal codes.');
       return;
+    }
+    setPhone(mobileCheck.mobile10);
+    if (customer && saveAddressToAccount) {
+      void fetch('/api/store/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          phone: mobileCheck.mobile10,
+          addressLine: addressLine.trim(),
+          city: city.trim(),
+          state: stateName.trim(),
+          pincode: pincode.trim(),
+        }),
+      });
     }
     setErrorMsg(null);
     trackLookTopEvent({
@@ -467,9 +509,32 @@ export default function CheckoutPage() {
           {step === 'address' && (
             <div className="space-y-5">
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-looktop-orange" />
-                  <h2 className="text-sm font-bold text-white">Indian Delivery Address</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-looktop-orange" />
+                    <h2 className="text-sm font-bold text-white">Indian Delivery Address</h2>
+                  </div>
+                  {savedAddresses.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {savedAddresses.map((addr) => (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            setFullName(addr.fullName);
+                            setPhone(addr.phone);
+                            setAddressLine(addr.addressLine);
+                            setCity(addr.city);
+                            setStateName(addr.state);
+                            setPincode(addr.pincode);
+                          }}
+                          className="text-[11px] px-2.5 py-1 rounded-full border border-stone-700 hover:border-looktop-orange text-stone-200 bg-black"
+                        >
+                          Use {addr.label} ({addr.pincode})
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -484,10 +549,10 @@ export default function CheckoutPage() {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    maxLength={10}
+                    maxLength={14}
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
-                    placeholder="10-digit Mobile Number"
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Indian Mobile (+91 or 10 digits)"
                     aria-label="Mobile Number"
                     className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
@@ -532,6 +597,18 @@ export default function CheckoutPage() {
                     className="w-full bg-black border border-stone-700 focus:border-looktop-orange rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-stone-500 focus:outline-none"
                   />
                 </div>
+
+                {customer && (
+                  <label className="inline-flex items-center gap-2 text-xs text-stone-300 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={saveAddressToAccount}
+                      onChange={(e) => setSaveAddressToAccount(e.target.checked)}
+                      className="accent-looktop-orange rounded"
+                    />
+                    <span>Save this delivery address to my account</span>
+                  </label>
+                )}
               </div>
 
               {/* Delivery Speed */}

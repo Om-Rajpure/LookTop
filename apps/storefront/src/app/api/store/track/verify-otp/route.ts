@@ -13,8 +13,21 @@ import {
   getAuthorizedOrderSnapshot,
   listAuthorizedOrdersForCaller,
 } from '@/lib/payment-engine';
+import {
+  isHttpsRequest,
+  parseCanonicalIndianMobile,
+  validateSameOriginMutation,
+} from '@/lib/security-utils';
 
 export async function POST(request: Request) {
+  const originCheck = validateSameOriginMutation(request);
+  if (!originCheck.valid) {
+    return NextResponse.json(
+      { error: { code: originCheck.code, message: originCheck.message } },
+      { status: 403 }
+    );
+  }
+
   let body: { order_reference?: string; phone?: string; otp?: string };
   try {
     body = (await request.json()) as {
@@ -30,20 +43,24 @@ export async function POST(request: Request) {
   }
 
   const orderRef = normalizeOrderRef(body.order_reference || '');
-  const phone = normalizeIndianPhone(body.phone || '');
+  const parsedPhone = parseCanonicalIndianMobile(body.phone || '');
   const otp = (body.otp || '').trim();
 
-  if (!orderRef || !/^[6-9][0-9]{9}$/.test(phone) || !otp) {
+  if (!orderRef || !parsedPhone.ok || !otp) {
     return NextResponse.json(
       {
         error: {
           code: 'MISSING_FIELDS',
-          message: 'Order reference, 10-digit mobile number, and 6-digit OTP are required.',
+          message: !parsedPhone.ok
+            ? parsedPhone.message
+            : 'Order reference, 10-digit mobile number, and 6-digit OTP are required.',
         },
       },
       { status: 400 }
     );
   }
+
+  const phone = parsedPhone.mobile10;
 
   const match = await findMatchingOrderForGuestOtp(orderRef, phone);
   if (!match.matched) {
@@ -100,15 +117,18 @@ export async function POST(request: Request) {
     { headers: { 'Cache-Control': 'no-store' } }
   );
 
+  const secure = isHttpsRequest(request);
   response.cookies.set(GUEST_VERIFIED_PHONE_COOKIE, verifiedPhoneToken, {
     httpOnly: true,
     sameSite: 'lax',
+    secure,
     path: '/',
     maxAge: 24 * 60 * 60,
   });
   response.cookies.set(GUEST_ORDERS_COOKIE, guestOrdersToken, {
     httpOnly: true,
     sameSite: 'lax',
+    secure,
     path: '/',
     maxAge: 7 * 24 * 60 * 60,
   });

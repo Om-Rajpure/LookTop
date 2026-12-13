@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { POLICIES } from '@looktop/config';
 import { resolveCatalogProductAndVariant } from '@/lib/catalog';
 import { trackLookTopEvent } from '@/lib/track-event';
@@ -46,62 +46,171 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const INITIAL_CART_ITEMS: CartItem[] = [];
 
+function normalizeCartLines(
+  rawLines: Array<{ id?: string; productId?: string; variantId?: string; quantity?: number }>
+): CartItem[] {
+  const dedup = new Map<string, CartItem>();
+  for (const raw of rawLines) {
+    const pid = raw.id || raw.productId;
+    if (!pid || typeof raw.quantity !== 'number' || raw.quantity < 1) continue;
+    const resolved = resolveCatalogProductAndVariant(
+      pid,
+      typeof raw.variantId === 'string' ? raw.variantId : undefined
+    );
+    if (!resolved) continue;
+    const { product, variant } = resolved;
+    if (variant.inventoryQuantity <= 0) continue;
+
+    const key = `${product.id}::${variant.id}`;
+    const existing = dedup.get(key);
+    const nextQty = Math.min(
+      variant.inventoryQuantity,
+      (existing?.quantity ?? 0) + Math.floor(raw.quantity)
+    );
+    dedup.set(key, {
+      id: product.id,
+      variantId: variant.id,
+      title: product.title,
+      handle: product.handle,
+      category: product.category,
+      price: variant.price,
+      originalPrice: variant.originalPrice ?? product.originalPrice,
+      image: product.image,
+      variantTitle: variant.title,
+      quantity: nextQty,
+    });
+  }
+  return Array.from(dedup.values());
+}
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [items, setItems] = useState<CartItem[]>(INITIAL_CART_ITEMS);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCodSelected, setIsCodSelected] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const skipNextSyncRef = useRef(false);
 
-  // Load & sanitize cart from localStorage on mount (migrates legacy demo IDs to canonical catalog IDs)
-  useEffect(() => {
+  const syncCartToServer = useCallback(async (nextItems: CartItem[]) => {
     try {
-      const saved = localStorage.getItem('looktop_cart');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const normalized: CartItem[] = [];
-          for (const raw of parsed) {
-            if (!raw || typeof raw.id !== 'string' || !raw.quantity || raw.quantity < 1) {
-              continue;
-            }
-            const resolved = resolveCatalogProductAndVariant(
-              raw.id,
-              typeof raw.variantId === 'string' ? raw.variantId : undefined
-            );
-            if (!resolved) continue;
-            const { product, variant } = resolved;
-            normalized.push({
-              id: product.id,
-              variantId: variant.id,
-              title: product.title,
-              handle: product.handle,
-              category: product.category,
-              price: variant.price,
-              originalPrice: variant.originalPrice ?? product.originalPrice,
-              image: product.image,
-              variantTitle: variant.title,
-              quantity: Math.max(1, Math.min(variant.inventoryQuantity, Math.floor(raw.quantity))),
-            });
-          }
-          setItems(normalized);
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to load cart from localStorage:', e);
+      await fetch('/api/store/cart', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          items: nextItems.map((i) => ({
+            product_id: i.id,
+            variant_id: i.variantId,
+            quantity: i.quantity,
+          })),
+        }),
+      });
+    } catch {
+      // Offline resilient: guest localStorage retains state cleanly
     }
-    setHasHydrated(true);
   }, []);
 
-  // Save cart to localStorage on changes
+  // Load & sanitize cart on mount and synchronize with signed server cart
   useEffect(() => {
-    if (hasHydrated) {
+    let active = true;
+
+    async function hydrate() {
+      let localNormalized: CartItem[] = [];
       try {
-        localStorage.setItem('looktop_cart', JSON.stringify(items));
-      } catch (e) {
-        console.warn('Failed to save cart to localStorage:', e);
+        const saved = localStorage.getItem('looktop_cart');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            localNormalized = normalizeCartLines(parsed);
+          }
+        }
+      } catch {
+        // Ignore storage errors
       }
+
+      if (!active) return;
+      if (localNormalized.length > 0) {
+        skipNextSyncRef.current = true;
+        setItems(localNormalized);
+      }
+
+      try {
+        const res = await fetch('/api/store/cart', { cache: 'no-store' });
+        if (res.ok && active) {
+          const data = (await res.json()) as {
+            scope?: 'customer' | 'guest';
+            items?: Array<{ productId: string; variantId: string; quantity: number }>;
+          };
+          const serverItems = normalizeCartLines(data.items ?? []);
+          if (data.scope === 'customer' || serverItems.length > 0) {
+            skipNextSyncRef.current = true;
+            setItems(serverItems);
+            try {
+              localStorage.setItem('looktop_cart', JSON.stringify(serverItems));
+            } catch {
+              // Ignore quota errors
+            }
+          } else if (localNormalized.length > 0) {
+            void syncCartToServer(localNormalized);
+          }
+        }
+      } catch {
+        // Retain sanitized local cart when offline
+      }
+
+      if (active) setHasHydrated(true);
     }
-  }, [items, hasHydrated]);
+
+    void hydrate();
+
+    const handleAuthChanged = (evt: Event) => {
+      const detail = (evt as CustomEvent<{
+        loggedOut?: boolean;
+        cartItems?: Array<{ productId: string; variantId: string; quantity: number }>;
+      }>).detail;
+
+      if (detail?.loggedOut) {
+        skipNextSyncRef.current = true;
+        setItems([]);
+        try {
+          localStorage.removeItem('looktop_cart');
+        } catch {
+          // Ignore storage error
+        }
+        return;
+      }
+
+      if (Array.isArray(detail?.cartItems)) {
+        const normalized = normalizeCartLines(detail.cartItems);
+        skipNextSyncRef.current = true;
+        setItems(normalized);
+        try {
+          localStorage.setItem('looktop_cart', JSON.stringify(normalized));
+        } catch {
+          // Ignore storage error
+        }
+      }
+    };
+
+    window.addEventListener('looktop:auth-changed', handleAuthChanged);
+    return () => {
+      active = false;
+      window.removeEventListener('looktop:auth-changed', handleAuthChanged);
+    };
+  }, [syncCartToServer]);
+
+  useEffect(() => {
+    if (!hasHydrated) return;
+    try {
+      localStorage.setItem('looktop_cart', JSON.stringify(items));
+    } catch {
+      // Ignore quota errors
+    }
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    void syncCartToServer(items);
+  }, [items, hasHydrated, syncCartToServer]);
 
   const addItem = (
     newItem: Omit<CartItem, 'quantity'>,
@@ -110,15 +219,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ) => {
     const { openDrawer = true } = options;
     setItems((prev) => {
+      const resolved = resolveCatalogProductAndVariant(newItem.id, newItem.variantId);
+      const maxStock = resolved?.variant.inventoryQuantity ?? 99;
       const existing = prev.find((i) => i.id === newItem.id && i.variantId === newItem.variantId);
       if (existing) {
         return prev.map((i) =>
           i.id === newItem.id && i.variantId === newItem.variantId
-            ? { ...i, quantity: i.quantity + quantity }
+            ? { ...i, quantity: Math.min(maxStock, i.quantity + quantity) }
             : i
         );
       }
-      return [...prev, { ...newItem, quantity }];
+      return [...prev, { ...newItem, quantity: Math.min(maxStock, Math.max(1, quantity)) }];
     });
     const nextValue =
       items.reduce((acc, i) => acc + i.price * i.quantity, 0) + newItem.price * quantity;
@@ -165,7 +276,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const freeShippingThreshold = POLICIES.shipping.freeShippingThreshold; // 999
   const isFreeShipping = subtotal >= freeShippingThreshold || subtotal === 0;
   const shippingFee = isFreeShipping ? 0 : POLICIES.shipping.flatShippingFee; // 79
-  // COD uses ₹100 online advance deducted from order total, never an extra charge
   const codFee = 0;
 
   const freeShippingProgress = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
