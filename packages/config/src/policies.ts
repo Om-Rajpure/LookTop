@@ -27,11 +27,41 @@ export const ORDER_STATUSES = [
   'SHIPPED',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
+  'CANCELLATION_REQUESTED',
   'CANCELLED',
+  'RETURN_REQUESTED',
   'RETURNED',
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  CREATED: 'Pending Payment',
+  PENDING_PAYMENT: 'Pending Payment',
+  PAYMENT_SUBMITTED: 'Awaiting Verification',
+  UNDER_VERIFICATION: 'Awaiting Verification',
+  PAID: 'Payment Confirmed',
+  PARTIALLY_PAID: 'Partially Paid',
+  PAYMENT_FAILED: 'Payment Rejected',
+  EXPIRED: 'Payment Expired',
+  REFUND_PENDING: 'Refund Pending',
+  PARTIALLY_REFUNDED: 'Partially Refunded',
+  REFUNDED: 'Refunded',
+};
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Processing',
+  PACKED: 'Packed',
+  SHIPPED: 'Shipped',
+  OUT_FOR_DELIVERY: 'Out for Delivery',
+  DELIVERED: 'Delivered',
+  CANCELLATION_REQUESTED: 'Cancellation Requested',
+  CANCELLED: 'Cancelled',
+  RETURN_REQUESTED: 'Return Requested',
+  RETURNED: 'Returned',
+};
 
 export const PAYMENT_METHODS = [
   'UPI_FULL',

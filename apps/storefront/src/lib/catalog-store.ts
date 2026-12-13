@@ -928,3 +928,100 @@ export async function importCatalogProductsBatch(
 
   return { imported, errors };
 }
+
+export async function commitOrderInventoryOnce(input: {
+  orderNumber: string;
+  items: Array<{ productId: string; variantId: string; quantity: number }>;
+  actorId: string;
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  return await withCatalogLock(async (store) => {
+    const nowIso = new Date().toISOString();
+
+    for (const item of input.items) {
+      const p = store.products.find((prod) => prod.id === item.productId);
+      const v = p?.variants.find((variant) => variant.id === item.variantId);
+      if (!v) {
+        return {
+          ok: false as const,
+          message: `Variant ${item.variantId} not found while committing inventory.`,
+        };
+      }
+      if (v.inventoryQuantity < item.quantity) {
+        return {
+          ok: false as const,
+          message: `Insufficient stock for ${p?.title ?? item.productId} (${v.title}). Available: ${v.inventoryQuantity}, required: ${item.quantity}.`,
+        };
+      }
+    }
+
+    for (const item of input.items) {
+      const idx = store.products.findIndex((prod) => prod.id === item.productId);
+      if (idx === -1) continue;
+      const prod = store.products[idx];
+      const variant = prod.variants.find((v) => v.id === item.variantId);
+      if (!variant) continue;
+
+      const prevQty = variant.inventoryQuantity;
+      const nextQty = Math.max(0, prevQty - item.quantity);
+      variant.inventoryQuantity = nextQty;
+      prod.updatedAt = nowIso;
+      store.products[idx] = normalizeProductFields(prod);
+
+      store.inventoryMovements.unshift({
+        id: crypto.randomUUID(),
+        productId: prod.id,
+        productTitle: prod.title,
+        variantId: variant.id,
+        sku: variant.sku,
+        previousQuantity: prevQty,
+        newQuantity: nextQty,
+        delta: nextQty - prevQty,
+        reason: `Committed on payment verification for order ${input.orderNumber}`,
+        actorStaffId: input.actorId,
+        actorEmail: input.actorId,
+        occurredAt: nowIso,
+      });
+    }
+
+    return { ok: true as const };
+  });
+}
+
+export async function restoreOrderInventoryOnce(input: {
+  orderNumber: string;
+  items: Array<{ productId: string; variantId: string; quantity: number }>;
+  actorId: string;
+  reason: string;
+}): Promise<void> {
+  await withCatalogLock(async (store) => {
+    const nowIso = new Date().toISOString();
+    for (const item of input.items) {
+      const idx = store.products.findIndex((prod) => prod.id === item.productId);
+      if (idx === -1) continue;
+      const prod = store.products[idx];
+      const variant = prod.variants.find((v) => v.id === item.variantId);
+      if (!variant) continue;
+
+      const prevQty = variant.inventoryQuantity;
+      const nextQty = prevQty + Math.max(0, item.quantity);
+      variant.inventoryQuantity = nextQty;
+      prod.updatedAt = nowIso;
+      store.products[idx] = normalizeProductFields(prod);
+
+      store.inventoryMovements.unshift({
+        id: crypto.randomUUID(),
+        productId: prod.id,
+        productTitle: prod.title,
+        variantId: variant.id,
+        sku: variant.sku,
+        previousQuantity: prevQty,
+        newQuantity: nextQty,
+        delta: item.quantity,
+        reason: `${input.reason} (${input.orderNumber})`,
+        actorStaffId: input.actorId,
+        actorEmail: input.actorId,
+        occurredAt: nowIso,
+      });
+    }
+  });
+}

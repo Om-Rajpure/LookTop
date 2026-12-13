@@ -3,8 +3,37 @@ import type { PaymentMethod } from '@looktop/config';
 import { getAuthenticatedCustomerSession } from '@/lib/customer-session';
 import {
   createOrderWithPaymentRequest,
+  listOrdersForCustomerSession,
   type ShippingAddressInput,
 } from '@/lib/payment-engine';
+
+export async function GET() {
+  const session = await getAuthenticatedCustomerSession();
+  if (!session) {
+    return NextResponse.json(
+      {
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Sign in to view your synchronized LookTop order history.',
+        },
+      },
+      {
+        status: 401,
+        headers: { 'Cache-Control': 'no-store' },
+      }
+    );
+  }
+
+  const orders = await listOrdersForCustomerSession({
+    customerId: session.customerId,
+    customerEmail: session.email,
+  });
+
+  return NextResponse.json(
+    { orders },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
 
 interface CreateOrderBody {
   idempotency_key?: string;

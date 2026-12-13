@@ -38,8 +38,11 @@ export async function GET(request: Request) {
   ).length;
   const pendingOrdersCount = orders.filter((o) => o.orderStatus === 'PENDING').length;
 
-  // Authoritative revenue: sum only verified paid amounts (full PAID orders + collected COD balances + verified COD ₹100 advances)
+  // Authoritative revenue: sum only verified paid amounts (full PAID orders, partial credits, COD ₹100 advances & collected balances)
   const verifiedRevenueInr = orders.reduce((acc, ord) => {
+    if (typeof ord.amountPaidInr === 'number' && ord.amountPaidInr > 0) {
+      return acc + ord.amountPaidInr;
+    }
     if (ord.paymentStatus === 'PAID') {
       return acc + ord.totalAmountInr;
     }

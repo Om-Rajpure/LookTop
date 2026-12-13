@@ -24,6 +24,8 @@ export async function POST(
     utr?: string;
     amount_inr?: number;
     source?: 'ADMIN_MANUAL' | 'STATEMENT_RECONCILIATION';
+    allow_partial?: boolean;
+    idempotency_key?: string;
     note?: string;
   };
 
@@ -48,6 +50,9 @@ export async function POST(
     );
   }
 
+  const headerIdemp = request.headers.get('idempotency-key')?.trim();
+  const idempotencyKey = headerIdemp || body.idempotency_key?.trim() || null;
+
   const result = await verifyPaymentAuthoritatively({
     paymentRequestId,
     utr: body.utr,
@@ -60,6 +65,8 @@ export async function POST(
         : 'ADMIN_MANUAL',
     actorId: auth.staffId,
     actorRole: auth.activeRole,
+    idempotencyKey,
+    allowPartial: body.allow_partial === true,
     note: body.note ?? null,
   });
 

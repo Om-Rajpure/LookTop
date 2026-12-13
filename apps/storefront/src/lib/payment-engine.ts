@@ -10,13 +10,17 @@ import {
   type PaymentStatus,
 } from '@looktop/config';
 import { validateCartItemsServerSide, type ValidatedLineItem } from '@/lib/catalog';
-import { getAllCatalogProductsSync } from '@/lib/catalog-store';
+import {
+  commitOrderInventoryOnce,
+  getAllCatalogProductsSync,
+  restoreOrderInventoryOnce,
+} from '@/lib/catalog-store';
 import {
   getCentralizedPaymentConfig,
   getPublicBeneficiarySummaryFromConfig,
   type CentralizedPaymentConfig,
 } from '@/lib/payment-config';
-import { authorizeAdminRequest } from '@/lib/admin-auth';
+import { authorizeAdminRequest, recordAdminAuditEvent } from '@/lib/admin-auth';
 import type { AdminPermission, AdminRole } from '@/lib/admin-rbac';
 
 export type VerificationSource =
@@ -24,6 +28,45 @@ export type VerificationSource =
   | 'STATEMENT_RECONCILIATION'
   | 'ADMIN_MANUAL'
   | 'DELIVERY_COLLECTION';
+
+export interface OrderTimelineEvent {
+  id: string;
+  stage:
+    | 'ORDER_PLACED'
+    | 'PAYMENT_SUBMITTED'
+    | 'PAYMENT_PARTIALLY_VERIFIED'
+    | 'PAYMENT_CONFIRMED'
+    | 'PAYMENT_REJECTED'
+    | 'ADDITIONAL_INFO_REQUESTED'
+    | 'ORDER_CONFIRMED'
+    | 'PROCESSING'
+    | 'PACKED'
+    | 'SHIPPED'
+    | 'OUT_FOR_DELIVERY'
+    | 'DELIVERED'
+    | 'COD_BALANCE_COLLECTED'
+    | 'CANCELLED'
+    | 'RETURNED'
+    | 'REFUND_PENDING'
+    | 'REFUNDED';
+  label: string;
+  description: string;
+  actorRole: string;
+  occurredAt: string;
+  trackingNumber?: string | null;
+  courierPartner?: string | null;
+}
+
+export interface OutboxEventRecord {
+  id: string;
+  eventKey: string;
+  aggregateType: 'ORDER' | 'PAYMENT';
+  aggregateId: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  deliveryStatus: 'PENDING' | 'PROCESSED';
+}
 
 export interface ShippingAddressInput {
   fullName: string;
@@ -49,6 +92,16 @@ export interface LookTopOrder {
   shippingFeeInr: number;
   discountInr: number;
   totalAmountInr: number;
+  amountPaidInr: number;
+  amountRemainingInr: number;
+  paymentConfirmedAt: string | null;
+  verifiedUtr: string | null;
+  verificationSource: VerificationSource | null;
+  verifiedByStaffId: string | null;
+  inventoryCommittedAt: string | null;
+  inventoryRestoredAt: string | null;
+  requiresPaymentReview: boolean;
+  timeline: OrderTimelineEvent[];
   paymentMethod: PaymentMethod;
   orderStatus: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -98,6 +151,7 @@ export interface PaymentLedgerEntry {
   paymentRequestId: string | null;
   entryType:
     | 'ADVANCE_COLLECTED'
+    | 'PARTIAL_PAYMENT_COLLECTED'
     | 'FULL_PAYMENT_COLLECTED'
     | 'COD_BALANCE_COLLECTED'
     | 'REFUND_DUE'
@@ -122,6 +176,7 @@ export interface PaymentAuditEvent {
   previousStatus: string | null;
   newStatus: string | null;
   transactionReference: string | null;
+  idempotencyKey?: string | null;
   reason: string | null;
   occurredAt: string;
 }
@@ -142,12 +197,22 @@ export interface CodPolicyConfig {
 
 export type BeneficiaryConfig = CentralizedPaymentConfig;
 
+interface VerificationIdempotencyRecord {
+  paymentRequestId: string;
+  orderId: string;
+  utr: string;
+  amountInr: number;
+  recordedAt: string;
+}
+
 interface PaymentsStoreData {
   orders: LookTopOrder[];
   paymentRequests: LookTopPaymentRequest[];
   ledger: PaymentLedgerEntry[];
   auditEvents: PaymentAuditEvent[];
+  outboxEvents: OutboxEventRecord[];
   processedWebhookIds: string[];
+  processedVerificationKeys: Record<string, VerificationIdempotencyRecord>;
   codPolicy: CodPolicyConfig;
 }
 
@@ -175,9 +240,182 @@ function emptyStore(): PaymentsStoreData {
     paymentRequests: [],
     ledger: [],
     auditEvents: [],
+    outboxEvents: [],
     processedWebhookIds: [],
+    processedVerificationKeys: {},
     codPolicy: defaultCodPolicy(),
   };
+}
+
+function computeOrderPaidAndRemaining(
+  order: Pick<
+    LookTopOrder,
+    | 'totalAmountInr'
+    | 'paymentMethod'
+    | 'paymentStatus'
+    | 'codAdvancePaidInr'
+    | 'codCollectedAtDeliveryInr'
+    | 'codRemainingDueInr'
+    | 'advanceRefundedInr'
+  >,
+  req?: LookTopPaymentRequest | null
+): { amountPaidInr: number; amountRemainingInr: number } {
+  if (order.paymentMethod === 'COD_ADVANCE') {
+    const grossPaid =
+      (Number(order.codAdvancePaidInr) || 0) + (Number(order.codCollectedAtDeliveryInr) || 0);
+    const remaining =
+      order.paymentStatus === 'PAID'
+        ? 0
+        : Math.max(0, order.totalAmountInr - grossPaid);
+    return {
+      amountPaidInr: Math.max(0, grossPaid),
+      amountRemainingInr: remaining,
+    };
+  }
+
+  if (order.paymentStatus === 'PAID') {
+    return {
+      amountPaidInr: order.totalAmountInr,
+      amountRemainingInr: 0,
+    };
+  }
+
+  if (order.paymentStatus === 'REFUNDED') {
+    return {
+      amountPaidInr: Math.max(0, order.totalAmountInr - (order.advanceRefundedInr || 0)),
+      amountRemainingInr: 0,
+    };
+  }
+
+  const reqPaid = Math.max(0, Number(req?.verifiedAmountInr ?? 0));
+  return {
+    amountPaidInr: Math.min(order.totalAmountInr, reqPaid),
+    amountRemainingInr: Math.max(0, order.totalAmountInr - reqPaid),
+  };
+}
+
+function appendOrderTimelineEvent(
+  order: LookTopOrder,
+  event: Omit<OrderTimelineEvent, 'id'>
+): void {
+  if (!Array.isArray(order.timeline)) {
+    order.timeline = [];
+  }
+  const alreadyPresent = order.timeline.some(
+    (entry) => entry.stage === event.stage && entry.occurredAt === event.occurredAt
+  );
+  if (alreadyPresent) return;
+  order.timeline.push({
+    id: crypto.randomUUID(),
+    ...event,
+  });
+}
+
+function emitOutboxEvent(
+  store: PaymentsStoreData,
+  input: {
+    eventKey: string;
+    aggregateType: 'ORDER' | 'PAYMENT';
+    aggregateId: string;
+    eventType: string;
+    payload: Record<string, unknown>;
+    occurredAt?: string;
+  }
+): void {
+  try {
+    if (!Array.isArray(store.outboxEvents)) {
+      store.outboxEvents = [];
+    }
+    if (store.outboxEvents.some((ev) => ev.eventKey === input.eventKey)) {
+      return;
+    }
+    store.outboxEvents.unshift({
+      id: crypto.randomUUID(),
+      eventKey: input.eventKey,
+      aggregateType: input.aggregateType,
+      aggregateId: input.aggregateId,
+      eventType: input.eventType,
+      payload: input.payload,
+      createdAt: input.occurredAt ?? new Date().toISOString(),
+      deliveryStatus: 'PENDING',
+    });
+  } catch {
+    // Outbox persistence must never roll back verified payment transitions
+  }
+}
+
+function hydrateStoreData(store: PaymentsStoreData): PaymentsStoreData {
+  if (!Array.isArray(store.outboxEvents)) store.outboxEvents = [];
+  if (!store.processedVerificationKeys || typeof store.processedVerificationKeys !== 'object') {
+    store.processedVerificationKeys = {};
+  }
+
+  for (const order of store.orders) {
+    const req =
+      store.paymentRequests.find(
+        (r) => r.orderId === order.id && r.purpose !== 'COD_BALANCE'
+      ) ?? null;
+
+    const { amountPaidInr, amountRemainingInr } = computeOrderPaidAndRemaining(order, req);
+    if (typeof order.amountPaidInr !== 'number') order.amountPaidInr = amountPaidInr;
+    if (typeof order.amountRemainingInr !== 'number') order.amountRemainingInr = amountRemainingInr;
+    if (order.paymentConfirmedAt === undefined) {
+      order.paymentConfirmedAt =
+        order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIALLY_PAID'
+          ? req?.verifiedAt ?? order.updatedAt
+          : null;
+    }
+    if (order.verifiedUtr === undefined) order.verifiedUtr = req?.verifiedUtr ?? null;
+    if (order.verificationSource === undefined) {
+      order.verificationSource = req?.verificationSource ?? null;
+    }
+    if (order.verifiedByStaffId === undefined) {
+      order.verifiedByStaffId = req?.verifiedByStaffId ?? null;
+    }
+    if (order.inventoryCommittedAt === undefined) {
+      order.inventoryCommittedAt =
+        order.orderStatus !== 'PENDING' && order.orderStatus !== 'CANCELLED'
+          ? order.paymentConfirmedAt ?? order.updatedAt
+          : null;
+    }
+    if (order.inventoryRestoredAt === undefined) order.inventoryRestoredAt = null;
+    if (typeof order.requiresPaymentReview !== 'boolean') {
+      order.requiresPaymentReview =
+        order.paymentStatus === 'PARTIALLY_PAID' && order.paymentMethod !== 'COD_ADVANCE';
+    }
+    if (!Array.isArray(order.timeline) || order.timeline.length === 0) {
+      order.timeline = [
+        {
+          id: crypto.randomUUID(),
+          stage: 'ORDER_PLACED',
+          label: 'Order Placed',
+          description: `Order ${order.orderNumber} placed via ${order.paymentMethod}.`,
+          actorRole: 'CUSTOMER',
+          occurredAt: order.createdAt,
+        },
+      ];
+      if (req?.submittedAt && req.submittedUtr) {
+        appendOrderTimelineEvent(order, {
+          stage: 'PAYMENT_SUBMITTED',
+          label: 'Payment Proof Submitted',
+          description: `UTR ${req.submittedUtr} submitted for bank verification.`,
+          actorRole: 'CUSTOMER',
+          occurredAt: req.submittedAt,
+        });
+      }
+      if (order.paymentConfirmedAt && (order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIALLY_PAID')) {
+        appendOrderTimelineEvent(order, {
+          stage: 'PAYMENT_CONFIRMED',
+          label: 'Payment Confirmed',
+          description: `Received ₹${order.amountPaidInr.toLocaleString('en-IN')} verified.`,
+          actorRole: 'ADMIN',
+          occurredAt: order.paymentConfirmedAt,
+        });
+      }
+    }
+  }
+
+  return store;
 }
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -186,16 +424,21 @@ async function readStore(): Promise<PaymentsStoreData> {
   try {
     const raw = await fs.readFile(STORE_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<PaymentsStoreData>;
-    return {
+    return hydrateStoreData({
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       paymentRequests: Array.isArray(parsed.paymentRequests) ? parsed.paymentRequests : [],
       ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
       auditEvents: Array.isArray(parsed.auditEvents) ? parsed.auditEvents : [],
+      outboxEvents: Array.isArray(parsed.outboxEvents) ? parsed.outboxEvents : [],
       processedWebhookIds: Array.isArray(parsed.processedWebhookIds)
         ? parsed.processedWebhookIds
         : [],
+      processedVerificationKeys:
+        parsed.processedVerificationKeys && typeof parsed.processedVerificationKeys === 'object'
+          ? parsed.processedVerificationKeys
+          : {},
       codPolicy: parsed.codPolicy ?? defaultCodPolicy(),
-    };
+    });
   } catch {
     return emptyStore();
   }
@@ -336,6 +579,8 @@ function getActiveReservedStockByVariant(
 
   for (const order of store.orders) {
     if (excludeOrderId && order.id === excludeOrderId) continue;
+    // Once stock is committed in catalog-store, never subtract it again as a temporary reservation
+    if (order.inventoryCommittedAt) continue;
     if (order.orderStatus === 'CANCELLED' || order.orderStatus === 'RETURNED') continue;
     if (
       order.paymentStatus === 'EXPIRED' ||
@@ -374,7 +619,7 @@ function isUtrUsedElsewhere(
   currentPaymentRequestId: string
 ): boolean {
   const normalized = normalizeUtr(utr);
-  return store.paymentRequests.some(
+  const usedInReq = store.paymentRequests.some(
     (req) =>
       req.id !== currentPaymentRequestId &&
       ((req.verifiedUtr && normalizeUtr(req.verifiedUtr) === normalized) ||
@@ -382,6 +627,16 @@ function isUtrUsedElsewhere(
           normalizeUtr(req.submittedUtr) === normalized &&
           req.status !== 'PAYMENT_FAILED' &&
           req.status !== 'EXPIRED'))
+  );
+  if (usedInReq) return true;
+
+  return store.ledger.some(
+    (entry) =>
+      entry.paymentRequestId &&
+      entry.paymentRequestId !== currentPaymentRequestId &&
+      entry.direction === 'CREDIT' &&
+      entry.utrReference &&
+      normalizeUtr(entry.utrReference) === normalized
   );
 }
 
@@ -553,6 +808,28 @@ export async function createOrderWithPaymentRequest(input: {
       shippingFeeInr: totals.shippingFeeInr,
       discountInr: validation.discountTotal,
       totalAmountInr: totals.totalAmountInr,
+      amountPaidInr: 0,
+      amountRemainingInr: totals.totalAmountInr,
+      paymentConfirmedAt: null,
+      verifiedUtr: null,
+      verificationSource: null,
+      verifiedByStaffId: null,
+      inventoryCommittedAt: null,
+      inventoryRestoredAt: null,
+      requiresPaymentReview: false,
+      timeline: [
+        {
+          id: crypto.randomUUID(),
+          stage: 'ORDER_PLACED',
+          label: 'Order Placed',
+          description:
+            input.paymentMethod === 'COD_ADVANCE'
+              ? `Order ${orderNumber} placed. Awaiting ₹${totals.codAdvanceRequiredInr} COD advance payment.`
+              : `Order ${orderNumber} placed via ${input.paymentMethod}. Awaiting ₹${totals.payableNowInr} payment.`,
+          actorRole: 'CUSTOMER',
+          occurredAt: now.toISOString(),
+        },
+      ],
       paymentMethod: input.paymentMethod,
       orderStatus: 'PENDING',
       paymentStatus: 'PENDING_PAYMENT',
@@ -612,6 +889,19 @@ export async function createOrderWithPaymentRequest(input: {
       reason: `Payment method ${input.paymentMethod}; expected online ₹${totals.payableNowInr}`,
       occurredAt: now.toISOString(),
     });
+    emitOutboxEvent(store, {
+      eventKey: `order.placed:${order.id}`,
+      aggregateType: 'ORDER',
+      aggregateId: order.id,
+      eventType: 'order.placed',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        paymentMethod: order.paymentMethod,
+        totalAmountInr: order.totalAmountInr,
+      },
+      occurredAt: now.toISOString(),
+    });
 
     return {
       ok: true,
@@ -624,6 +914,34 @@ export async function createOrderWithPaymentRequest(input: {
   });
 }
 
+function sanitizeOrderForCustomer(order: LookTopOrder) {
+  const {
+    verifiedByStaffId: _staff,
+    verificationSource: _src,
+    idempotencyKey: _idemp,
+    ...rest
+  } = order;
+  return {
+    ...rest,
+    customerPhone:
+      order.customerPhone && order.customerPhone.length >= 4
+        ? `••••••${order.customerPhone.slice(-4)}`
+        : '••••',
+    shippingAddress: {
+      ...order.shippingAddress,
+      phone:
+        order.shippingAddress.phone && order.shippingAddress.phone.length >= 4
+          ? `••••••${order.shippingAddress.phone.slice(-4)}`
+          : '••••',
+    },
+  };
+}
+
+function sanitizePaymentRequestForCustomer(req: LookTopPaymentRequest) {
+  const { verifiedByStaffId: _staff, verificationSource: _src, ...rest } = req;
+  return rest;
+}
+
 export async function getOrderPaymentSnapshot(orderId: string) {
   return await withStoreLock(async (store) => {
     const order = store.orders.find(
@@ -631,18 +949,42 @@ export async function getOrderPaymentSnapshot(orderId: string) {
     );
     if (!order) return null;
 
-    const paymentRequests = store.paymentRequests.filter((r) => r.orderId === order.id);
-    const ledger = store.ledger.filter((l) => l.orderId === order.id);
-    const auditEvents = store.auditEvents.filter((a) => a.orderId === order.id);
+    const paymentRequests = store.paymentRequests
+      .filter((r) => r.orderId === order.id)
+      .map(sanitizePaymentRequestForCustomer);
 
     return {
-      order,
+      order: sanitizeOrderForCustomer(order),
       paymentRequests,
-      ledger,
-      auditEvents,
       codPolicy: store.codPolicy,
       beneficiary: getPublicBeneficiarySummary(),
     };
+  });
+}
+
+export async function listOrdersForCustomerSession(input: {
+  customerId: string;
+  customerEmail?: string | null;
+}) {
+  return await withStoreLock(async (store) => {
+    const normalizedEmail = input.customerEmail?.trim().toLowerCase() || null;
+    const matched = store.orders.filter(
+      (o) =>
+        o.customerId === input.customerId ||
+        (normalizedEmail !== null &&
+          o.customerEmail?.trim().toLowerCase() === normalizedEmail)
+    );
+
+    return matched.map((ord) => {
+      const req =
+        store.paymentRequests.find(
+          (r) => r.orderId === ord.id && r.purpose !== 'COD_BALANCE'
+        ) ?? null;
+      return {
+        order: sanitizeOrderForCustomer(ord),
+        paymentRequest: req ? sanitizePaymentRequestForCustomer(req) : null,
+      };
+    });
   });
 }
 
@@ -700,7 +1042,11 @@ export async function submitCustomerPaymentProof(input: {
       };
     }
 
-    if (req.status === 'PAID' || order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIALLY_PAID') {
+    if (
+      req.status === 'PAID' ||
+      order.paymentStatus === 'PAID' ||
+      (order.paymentMethod === 'COD_ADVANCE' && order.codAdvancePaidInr > 0)
+    ) {
       return {
         ok: false as const,
         status: 409,
@@ -769,6 +1115,13 @@ export async function submitCustomerPaymentProof(input: {
     // Extend reservation hold by 24h while staff/reconciliation verifies bank credit
     order.reservationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     order.updatedAt = now;
+    appendOrderTimelineEvent(order, {
+      stage: 'PAYMENT_SUBMITTED',
+      label: 'Payment Proof Submitted',
+      description: `Transaction reference ${utr} submitted for bank verification.`,
+      actorRole: 'CUSTOMER',
+      occurredAt: now,
+    });
 
     store.auditEvents.unshift({
       id: crypto.randomUUID(),
@@ -781,6 +1134,20 @@ export async function submitCustomerPaymentProof(input: {
       newStatus: 'UNDER_VERIFICATION',
       transactionReference: utr,
       reason: screenshotRef ? 'UTR + screenshot proof submitted (pending verification)' : 'UTR submitted (pending verification)',
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `payment.submitted:${req.id}:${utr}`,
+      aggregateType: 'PAYMENT',
+      aggregateId: req.id,
+      eventType: 'payment.submitted',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        paymentRequestId: req.id,
+        utr,
+      },
       occurredAt: now,
     });
 
@@ -804,6 +1171,8 @@ export async function verifyPaymentAuthoritatively(input: {
   actorId: string;
   actorRole: string;
   webhookEventId?: string | null;
+  idempotencyKey?: string | null;
+  allowPartial?: boolean;
   note?: string | null;
 }) {
   const utr = normalizeUtr(input.utr || '');
@@ -869,8 +1238,39 @@ export async function verifyPaymentAuthoritatively(input: {
       };
     }
 
-    // Duplicate credit prevention if already verified
+    // 1b. Admin verification Idempotency-Key deduplication
+    const scopedIdempKey = input.idempotencyKey?.trim()
+      ? `${req.id}:${input.idempotencyKey.trim()}`
+      : null;
+    if (scopedIdempKey && store.processedVerificationKeys[scopedIdempKey]) {
+      return {
+        ok: true as const,
+        deduplicated: true,
+        order,
+        paymentRequest: req,
+        message: 'Duplicate verification attempt safely ignored via idempotency key.',
+      };
+    }
+
+    // Duplicate credit prevention if already fully verified
     if (req.status === 'PAID') {
+      if (req.verifiedUtr && normalizeUtr(req.verifiedUtr) !== utr) {
+        return {
+          ok: false as const,
+          status: 409,
+          code: 'ALREADY_PAID',
+          message: `This payment request is already verified under UTR ${req.verifiedUtr}.`,
+        };
+      }
+      if (scopedIdempKey) {
+        store.processedVerificationKeys[scopedIdempKey] = {
+          paymentRequestId: req.id,
+          orderId: order.id,
+          utr,
+          amountInr: req.verifiedAmountInr ?? req.expectedAmountInr,
+          recordedAt: new Date().toISOString(),
+        };
+      }
       return {
         ok: true as const,
         deduplicated: true,
@@ -889,6 +1289,13 @@ export async function verifyPaymentAuthoritatively(input: {
       req.updatedAt = now;
       order.paymentStatus = 'PAYMENT_FAILED';
       order.updatedAt = now;
+      appendOrderTimelineEvent(order, {
+        stage: 'PAYMENT_REJECTED',
+        label: 'Payment Verification Failed',
+        description: req.rejectionReason,
+        actorRole: input.actorRole,
+        occurredAt: now,
+      });
 
       store.auditEvents.unshift({
         id: crypto.randomUUID(),
@@ -900,7 +1307,21 @@ export async function verifyPaymentAuthoritatively(input: {
         previousStatus: prevStatus,
         newStatus: 'PAYMENT_FAILED',
         transactionReference: utr,
+        idempotencyKey: input.idempotencyKey?.trim() || null,
         reason: req.rejectionReason,
+        occurredAt: now,
+      });
+
+      emitOutboxEvent(store, {
+        eventKey: `payment.failed:${req.id}:${utr}`,
+        aggregateType: 'PAYMENT',
+        aggregateId: req.id,
+        eventType: 'payment.rejected',
+        payload: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          reason: req.rejectionReason,
+        },
         occurredAt: now,
       });
 
@@ -927,137 +1348,377 @@ export async function verifyPaymentAuthoritatively(input: {
       };
     }
 
-    // 4. Validate exact amount match (never verify on approximate/partial mismatch)
-    if (Math.round(Number(input.amountInr) * 100) !== Math.round(req.expectedAmountInr * 100)) {
+    // 4. Authoritative expected vs previously received vs received vs remaining reconciliation
+    const receivedInr = Number(input.amountInr);
+    if (!Number.isFinite(receivedInr) || receivedInr <= 0) {
+      return {
+        ok: false as const,
+        status: 422,
+        code: 'INVALID_AMOUNT',
+        message: 'Received verification amount must be greater than ₹0.',
+      };
+    }
+
+    const expectedCents = Math.round(req.expectedAmountInr * 100);
+    const previouslyReceivedInr =
+      req.status === 'PARTIALLY_PAID' ? Math.max(0, Number(req.verifiedAmountInr ?? 0)) : 0;
+    const prevCents = Math.round(previouslyReceivedInr * 100);
+    const receivedCents = Math.round(receivedInr * 100);
+    const remainingCents = Math.max(0, expectedCents - prevCents);
+    const remainingInr = Number((remainingCents / 100).toFixed(2));
+
+    if (receivedCents > remainingCents) {
+      return {
+        ok: false as const,
+        status: 422,
+        code: 'OVERPAYMENT_DETECTED',
+        message: `Received ₹${receivedInr} exceeds remaining expected payment ₹${remainingInr}.`,
+      };
+    }
+
+    if (receivedCents < remainingCents && !input.allowPartial) {
       return {
         ok: false as const,
         status: 422,
         code: 'AMOUNT_MISMATCH',
-        message: `Expected ₹${req.expectedAmountInr}, but received transaction amount ₹${input.amountInr}.`,
+        message: `Expected ₹${remainingInr} remaining (request total ₹${req.expectedAmountInr}, previously received ₹${previouslyReceivedInr}), but received ₹${receivedInr}.`,
       };
     }
 
-    // 5. Enforce unique UTR across all orders
-    if (isUtrUsedElsewhere(store, utr, req.id)) {
+    // 5. Enforce global unique UTR across all ledger credits & active payment requests
+    const utrAlreadyCreditedInLedger = store.ledger.some(
+      (entry) =>
+        entry.direction === 'CREDIT' &&
+        entry.utrReference &&
+        normalizeUtr(entry.utrReference) === utr
+    );
+    if (utrAlreadyCreditedInLedger || isUtrUsedElsewhere(store, utr, req.id)) {
       return {
         ok: false as const,
         status: 409,
         code: 'DUPLICATE_UTR',
-        message: `UTR ${utr} is already bound to another order and cannot be reused.`,
+        message: `UTR ${utr} is already credited/bound to an order and cannot be reused.`,
       };
     }
 
     const now = new Date().toISOString();
     const prevReqStatus = req.status;
     const prevOrderStatus = order.orderStatus;
+    const prevOrderPayStatus = order.paymentStatus;
 
-    // 6. Late payment check if reservation expired & order cancelled
-    if (order.orderStatus === 'CANCELLED' || req.status === 'EXPIRED') {
-      const reservedMap = getActiveReservedStockByVariant(store, order.id);
-      const stockCheck = validateCartItemsServerSide(
-        order.items.map((item) => ({
-          product_id: item.productId,
-          variant_id: item.variantId,
-          quantity: item.quantity,
-        }))
+    // 5b. Partial payment reconciliation path (retains PARTIALLY_PAID + requires admin review; never auto-confirms order)
+    if (receivedCents < remainingCents && input.allowPartial) {
+      const cumulativePaidInr = Number(((prevCents + receivedCents) / 100).toFixed(2));
+      const newRemainingInr = Math.max(
+        0,
+        Number(((expectedCents - prevCents - receivedCents) / 100).toFixed(2))
       );
-      const hasStock =
-        stockCheck.valid &&
-        stockCheck.items.every(
-          (item) => item.quantity <= Math.max(0, item.availableStock - (reservedMap.get(item.variantId) ?? 0))
-        );
 
-      if (!hasStock) {
-        // Record funds collected then immediately mark REFUND_PENDING
-        req.status = 'REFUND_PENDING';
-        req.verifiedAmountInr = input.amountInr;
-        req.verifiedUtr = utr;
-        req.verificationSource = input.source;
-        req.verifiedByStaffId = input.actorId;
-        req.verifiedAt = now;
-        req.updatedAt = now;
+      req.status = 'PARTIALLY_PAID';
+      req.submittedUtr = req.submittedUtr ?? utr;
+      req.verifiedAmountInr = cumulativePaidInr;
+      req.verifiedUtr = utr;
+      req.verificationSource = input.source;
+      req.verifiedByStaffId = input.actorId;
+      req.verifiedAt = now;
+      req.rejectionReason = null;
+      req.additionalInfoRequested = `Partial credit ₹${receivedInr} verified (UTR ${utr}). Remaining balance ₹${newRemainingInr} pending verification.`;
+      req.updatedAt = now;
 
-        order.paymentStatus = 'REFUND_PENDING';
-        order.advanceRefundDueInr = input.amountInr;
-        order.updatedAt = now;
+      if (req.purpose === 'COD_ADVANCE') {
+        order.codAdvancePaidInr = cumulativePaidInr;
+        order.codRemainingDueInr = Math.max(0, order.totalAmountInr - cumulativePaidInr);
+      }
+      order.paymentStatus = 'PARTIALLY_PAID';
+      order.amountPaidInr = cumulativePaidInr;
+      order.amountRemainingInr = Math.max(0, order.totalAmountInr - cumulativePaidInr);
+      order.verifiedUtr = utr;
+      order.verificationSource = input.source;
+      order.verifiedByStaffId = input.actorId;
+      order.requiresPaymentReview = true;
+      order.reservationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      order.updatedAt = now;
 
-        store.ledger.push(
-          {
-            id: crypto.randomUUID(),
-            orderId: order.id,
-            paymentRequestId: req.id,
-            entryType:
-              req.purpose === 'COD_ADVANCE' ? 'ADVANCE_COLLECTED' : 'FULL_PAYMENT_COLLECTED',
-            direction: 'CREDIT',
-            amountInr: input.amountInr,
-            utrReference: utr,
-            verificationSource: input.source,
-            actorId: input.actorId,
-            note: 'Late payment received after reservation expiry',
-            createdAt: now,
-          },
-          {
-            id: crypto.randomUUID(),
-            orderId: order.id,
-            paymentRequestId: req.id,
-            entryType: 'REFUND_DUE',
-            direction: 'DEBIT',
-            amountInr: input.amountInr,
-            utrReference: utr,
-            verificationSource: input.source,
-            actorId: input.actorId,
-            note: 'Refund due because inventory sold out after reservation expiry',
-            createdAt: now,
-          }
-        );
+      appendOrderTimelineEvent(order, {
+        stage: 'PAYMENT_PARTIALLY_VERIFIED',
+        label: 'Partial Payment Received',
+        description: `Verified partial credit ₹${receivedInr} (UTR ${utr}). Remaining ₹${newRemainingInr} awaits verification.`,
+        actorRole: input.actorRole,
+        occurredAt: now,
+      });
 
-        store.auditEvents.unshift({
-          id: crypto.randomUUID(),
+      store.ledger.push({
+        id: crypto.randomUUID(),
+        orderId: order.id,
+        paymentRequestId: req.id,
+        entryType: 'PARTIAL_PAYMENT_COLLECTED',
+        direction: 'CREDIT',
+        amountInr: receivedInr,
+        utrReference: utr,
+        verificationSource: input.source,
+        actorId: input.actorId,
+        note: input.note || `Partial payment ₹${receivedInr} verified; remaining request due ₹${newRemainingInr}`,
+        createdAt: now,
+      });
+
+      store.auditEvents.unshift({
+        id: crypto.randomUUID(),
+        orderId: order.id,
+        paymentRequestId: req.id,
+        staffId: input.actorId,
+        staffRole: input.actorRole,
+        action: 'PARTIAL_PAYMENT_VERIFIED',
+        previousStatus: `${prevOrderStatus}/${prevReqStatus}`,
+        newStatus: `${order.orderStatus}/${order.paymentStatus}`,
+        transactionReference: utr,
+        idempotencyKey: input.idempotencyKey?.trim() || null,
+        reason: input.note || `Partial payment ₹${receivedInr} reconciled; ₹${newRemainingInr} remaining`,
+        occurredAt: now,
+      });
+
+      emitOutboxEvent(store, {
+        eventKey: `payment.partially_verified:${req.id}:${utr}`,
+        aggregateType: 'PAYMENT',
+        aggregateId: req.id,
+        eventType: 'payment.partially_verified',
+        payload: {
           orderId: order.id,
-          paymentRequestId: req.id,
-          staffId: input.actorId,
-          staffRole: input.actorRole,
-          action: 'LATE_PAYMENT_REFUND_DUE',
-          previousStatus: prevReqStatus,
-          newStatus: 'REFUND_PENDING',
-          transactionReference: utr,
-          reason: 'Late payment received after inventory sold out; flagged for refund.',
-          occurredAt: now,
-        });
+          orderNumber: order.orderNumber,
+          receivedInr,
+          cumulativePaidInr,
+          remainingInr: newRemainingInr,
+          utr,
+        },
+        occurredAt: now,
+      });
 
-        return {
-          ok: true as const,
-          deduplicated: false,
-          latePaymentOutOfStock: true,
-          order,
-          paymentRequest: req,
-          message: 'Late payment reconciled; inventory unavailable so order marked REFUND_PENDING.',
+      if (scopedIdempKey) {
+        store.processedVerificationKeys[scopedIdempKey] = {
+          paymentRequestId: req.id,
+          orderId: order.id,
+          utr,
+          amountInr: receivedInr,
+          recordedAt: now,
         };
+      }
+
+      try {
+        await recordAdminAuditEvent({
+          actorStaffId: input.actorId,
+          actorEmail: input.actorId,
+          actorRole: input.actorRole,
+          action: 'PARTIAL_PAYMENT_VERIFIED',
+          targetType: 'PAYMENT_REQUEST',
+          targetId: req.id,
+          previousValue: { orderStatus: prevOrderStatus, paymentStatus: prevOrderPayStatus },
+          updatedValue: {
+            orderStatus: order.orderStatus,
+            paymentStatus: order.paymentStatus,
+            amountPaidInr: order.amountPaidInr,
+            amountRemainingInr: order.amountRemainingInr,
+            utr,
+          },
+          ipAddress: 'server',
+        });
+      } catch {
+        // Admin audit sync failure must not roll back verified credit
+      }
+
+      return {
+        ok: true as const,
+        deduplicated: false,
+        partial: true,
+        order,
+        paymentRequest: req,
+        message: `Partial credit ₹${receivedInr} verified. Order stays PENDING review with ₹${newRemainingInr} remaining on payment request.`,
+      };
+    }
+
+    // 6. Exact remaining amount received -> commit inventory once (or handle late expired/exhausted stock cleanly)
+    let stockCommittedOk = Boolean(order.inventoryCommittedAt);
+    let lateOutOfStockReason: string | null = null;
+
+    if (!stockCommittedOk) {
+      const commitRes = await commitOrderInventoryOnce({
+        orderNumber: order.orderNumber,
+        items: order.items,
+        actorId: input.actorId,
+      });
+      if (commitRes.ok) {
+        stockCommittedOk = true;
+        order.inventoryCommittedAt = now;
+      } else {
+        lateOutOfStockReason = commitRes.message;
       }
     }
 
-    // 7. Mark verified and update separate Payment vs Order states
+    if (!stockCommittedOk) {
+      req.status = 'REFUND_PENDING';
+      req.verifiedAmountInr = req.expectedAmountInr;
+      req.verifiedUtr = utr;
+      req.verificationSource = input.source;
+      req.verifiedByStaffId = input.actorId;
+      req.verifiedAt = now;
+      req.updatedAt = now;
+
+      order.paymentStatus = 'REFUND_PENDING';
+      order.amountPaidInr = req.expectedAmountInr;
+      order.amountRemainingInr = 0;
+      order.paymentConfirmedAt = now;
+      order.verifiedUtr = utr;
+      order.verificationSource = input.source;
+      order.verifiedByStaffId = input.actorId;
+      order.advanceRefundDueInr = req.expectedAmountInr;
+      order.updatedAt = now;
+
+      appendOrderTimelineEvent(order, {
+        stage: 'REFUND_PENDING',
+        label: 'Refund Due (Stock Exhausted)',
+        description:
+          lateOutOfStockReason ||
+          'Payment arrived after stock sold out. Refund queued.',
+        actorRole: input.actorRole,
+        occurredAt: now,
+      });
+
+      store.ledger.push(
+        {
+          id: crypto.randomUUID(),
+          orderId: order.id,
+          paymentRequestId: req.id,
+          entryType:
+            req.purpose === 'COD_ADVANCE' ? 'ADVANCE_COLLECTED' : 'FULL_PAYMENT_COLLECTED',
+          direction: 'CREDIT',
+          amountInr: receivedInr,
+          utrReference: utr,
+          verificationSource: input.source,
+          actorId: input.actorId,
+          note: 'Late payment received after stock exhaustion',
+          createdAt: now,
+        },
+        {
+          id: crypto.randomUUID(),
+          orderId: order.id,
+          paymentRequestId: req.id,
+          entryType: 'REFUND_DUE',
+          direction: 'DEBIT',
+          amountInr: req.expectedAmountInr,
+          utrReference: utr,
+          verificationSource: input.source,
+          actorId: input.actorId,
+          note: lateOutOfStockReason || 'Refund due because inventory sold out after reservation expiry',
+          createdAt: now,
+        }
+      );
+
+      store.auditEvents.unshift({
+        id: crypto.randomUUID(),
+        orderId: order.id,
+        paymentRequestId: req.id,
+        staffId: input.actorId,
+        staffRole: input.actorRole,
+        action: 'LATE_PAYMENT_REFUND_DUE',
+        previousStatus: prevReqStatus,
+        newStatus: 'REFUND_PENDING',
+        transactionReference: utr,
+        idempotencyKey: input.idempotencyKey?.trim() || null,
+        reason: lateOutOfStockReason || 'Late payment received after inventory sold out; flagged for refund.',
+        occurredAt: now,
+      });
+
+      emitOutboxEvent(store, {
+        eventKey: `refund.initiated:${order.id}:${utr}`,
+        aggregateType: 'ORDER',
+        aggregateId: order.id,
+        eventType: 'refund.initiated',
+        payload: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          amountInr: req.expectedAmountInr,
+          utr,
+        },
+        occurredAt: now,
+      });
+
+      if (scopedIdempKey) {
+        store.processedVerificationKeys[scopedIdempKey] = {
+          paymentRequestId: req.id,
+          orderId: order.id,
+          utr,
+          amountInr: receivedInr,
+          recordedAt: now,
+        };
+      }
+
+      return {
+        ok: true as const,
+        deduplicated: false,
+        latePaymentOutOfStock: true,
+        order,
+        paymentRequest: req,
+        message: 'Late payment reconciled; inventory unavailable so order marked REFUND_PENDING.',
+      };
+    }
+
+    // 7. Mark verified and synchronize separate Payment vs Order states cleanly
     req.status = 'PAID';
     req.submittedUtr = req.submittedUtr ?? utr;
-    req.verifiedAmountInr = input.amountInr;
+    req.verifiedAmountInr = req.expectedAmountInr;
     req.verifiedUtr = utr;
     req.verificationSource = input.source;
     req.verifiedByStaffId = input.actorId;
     req.verifiedAt = now;
     req.rejectionReason = null;
+    req.additionalInfoRequested = null;
     req.updatedAt = now;
 
     if (req.purpose === 'COD_ADVANCE') {
-      order.codAdvancePaidInr = input.amountInr;
+      order.codAdvancePaidInr = req.expectedAmountInr;
       order.codRemainingDueInr = Math.max(0, order.totalAmountInr - order.codAdvancePaidInr);
+      order.amountPaidInr = order.codAdvancePaidInr + order.codCollectedAtDeliveryInr;
+      order.amountRemainingInr = order.codRemainingDueInr;
       order.paymentStatus =
         order.codRemainingDueInr === 0 ? 'PAID' : 'PARTIALLY_PAID';
-      order.orderStatus = 'CONFIRMED';
     } else {
       order.paymentStatus = 'PAID';
+      order.amountPaidInr = order.totalAmountInr;
+      order.amountRemainingInr = 0;
+    }
+
+    order.paymentConfirmedAt = now;
+    order.verifiedUtr = utr;
+    order.verificationSource = input.source;
+    order.verifiedByStaffId = input.actorId;
+    order.requiresPaymentReview = false;
+
+    // Validated lifecycle transition: only confirm from PENDING or recovered CANCELLED (never regress or auto-ship)
+    const transitionedToConfirmed =
+      order.orderStatus === 'PENDING' || order.orderStatus === 'CANCELLED';
+    if (transitionedToConfirmed) {
       order.orderStatus = 'CONFIRMED';
     }
     order.updatedAt = now;
+
+    appendOrderTimelineEvent(order, {
+      stage: 'PAYMENT_CONFIRMED',
+      label: 'Payment Confirmed',
+      description:
+        req.purpose === 'COD_ADVANCE'
+          ? `₹${order.codAdvancePaidInr.toLocaleString('en-IN')} COD advance verified (UTR ${utr}). Remaining ₹${order.codRemainingDueInr.toLocaleString('en-IN')} payable on delivery.`
+          : `Full payment ₹${order.totalAmountInr.toLocaleString('en-IN')} verified (UTR ${utr}).`,
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
+
+    if (transitionedToConfirmed) {
+      appendOrderTimelineEvent(order, {
+        stage: 'ORDER_CONFIRMED',
+        label: 'Order Confirmed',
+        description: `Order ${order.orderNumber} confirmed and queued for LookTop packing.`,
+        actorRole: input.actorRole,
+        occurredAt: now,
+      });
+    }
 
     store.ledger.push({
       id: crypto.randomUUID(),
@@ -1066,15 +1727,15 @@ export async function verifyPaymentAuthoritatively(input: {
       entryType:
         req.purpose === 'COD_ADVANCE' ? 'ADVANCE_COLLECTED' : 'FULL_PAYMENT_COLLECTED',
       direction: 'CREDIT',
-      amountInr: input.amountInr,
+      amountInr: receivedInr,
       utrReference: utr,
       verificationSource: input.source,
       actorId: input.actorId,
       note:
         input.note ||
         (req.purpose === 'COD_ADVANCE'
-          ? `₹${input.amountInr} COD advance verified; ₹${order.codRemainingDueInr} payable on delivery`
-          : `Full order payment ₹${input.amountInr} verified`),
+          ? `₹${order.codAdvancePaidInr} COD advance verified; ₹${order.codRemainingDueInr} payable on delivery`
+          : `Order payment ₹${order.totalAmountInr} verified`),
       createdAt: now,
     });
 
@@ -1088,12 +1749,79 @@ export async function verifyPaymentAuthoritatively(input: {
         req.purpose === 'COD_ADVANCE'
           ? 'COD_ADVANCE_VERIFIED'
           : 'FULL_PAYMENT_VERIFIED',
-      previousStatus: `${prevOrderStatus}/${prevReqStatus}`,
-      newStatus: `${order.orderStatus}/${order.paymentStatus}`,
+      previousStatus: `${prevOrderStatus}/${prevOrderPayStatus} (${prevReqStatus})`,
+      newStatus: `${order.orderStatus}/${order.paymentStatus} (PAID)`,
       transactionReference: utr,
+      idempotencyKey: input.idempotencyKey?.trim() || null,
       reason: input.note || `Verified via ${input.source}`,
       occurredAt: now,
     });
+
+    emitOutboxEvent(store, {
+      eventKey: `payment.verified:${req.id}:${utr}`,
+      aggregateType: 'PAYMENT',
+      aggregateId: req.id,
+      eventType: 'payment.verified',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        amountPaidInr: order.amountPaidInr,
+        amountRemainingInr: order.amountRemainingInr,
+        paymentStatus: order.paymentStatus,
+        utr,
+      },
+      occurredAt: now,
+    });
+
+    if (transitionedToConfirmed) {
+      emitOutboxEvent(store, {
+        eventKey: `order.confirmed:${order.id}`,
+        aggregateType: 'ORDER',
+        aggregateId: order.id,
+        eventType: 'order.confirmed',
+        payload: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.orderStatus,
+        },
+        occurredAt: now,
+      });
+    }
+
+    if (scopedIdempKey) {
+      store.processedVerificationKeys[scopedIdempKey] = {
+        paymentRequestId: req.id,
+        orderId: order.id,
+        utr,
+        amountInr: receivedInr,
+        recordedAt: now,
+      };
+    }
+
+    try {
+      await recordAdminAuditEvent({
+        actorStaffId: input.actorId,
+        actorEmail: input.actorId,
+        actorRole: input.actorRole,
+        action:
+          req.purpose === 'COD_ADVANCE'
+            ? 'COD_ADVANCE_VERIFIED'
+            : 'FULL_PAYMENT_VERIFIED',
+        targetType: 'ORDER',
+        targetId: order.orderNumber,
+        previousValue: { orderStatus: prevOrderStatus, paymentStatus: prevOrderPayStatus },
+        updatedValue: {
+          orderStatus: order.orderStatus,
+          paymentStatus: order.paymentStatus,
+          amountPaidInr: order.amountPaidInr,
+          amountRemainingInr: order.amountRemainingInr,
+          utr,
+        },
+        ipAddress: 'server',
+      });
+    } catch {
+      // Admin audit mirror must never roll back a verified payment
+    }
 
     return {
       ok: true as const,
@@ -1102,8 +1830,8 @@ export async function verifyPaymentAuthoritatively(input: {
       paymentRequest: req,
       message:
         req.purpose === 'COD_ADVANCE'
-          ? `COD advance ₹${input.amountInr} verified. Order confirmed with ₹${order.codRemainingDueInr} remaining on delivery.`
-          : `Payment ₹${input.amountInr} verified. Order confirmed.`,
+          ? `COD advance ₹${order.codAdvancePaidInr} verified. Order confirmed with ₹${order.codRemainingDueInr} remaining on delivery.`
+          : `Payment ₹${order.totalAmountInr} verified. Order confirmed.`,
     };
   });
 }
@@ -1160,6 +1888,13 @@ export async function rejectPaymentByAdmin(input: {
 
     order.paymentStatus = 'PAYMENT_FAILED';
     order.updatedAt = now;
+    appendOrderTimelineEvent(order, {
+      stage: 'PAYMENT_REJECTED',
+      label: 'Payment Rejected',
+      description: `Payment proof rejected: ${input.reason.trim()}`,
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
 
     store.auditEvents.unshift({
       id: crypto.randomUUID(),
@@ -1172,6 +1907,19 @@ export async function rejectPaymentByAdmin(input: {
       newStatus: 'PAYMENT_FAILED',
       transactionReference: req.submittedUtr,
       reason: input.reason.trim(),
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `payment.rejected:${req.id}:${now}`,
+      aggregateType: 'PAYMENT',
+      aggregateId: req.id,
+      eventType: 'payment.rejected',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        reason: input.reason.trim(),
+      },
       occurredAt: now,
     });
 
@@ -1221,6 +1969,13 @@ export async function requestPaymentInfoByAdmin(input: {
     req.updatedAt = now;
     order.paymentStatus = 'PENDING_PAYMENT';
     order.updatedAt = now;
+    appendOrderTimelineEvent(order, {
+      stage: 'ADDITIONAL_INFO_REQUESTED',
+      label: 'Additional Payment Info Requested',
+      description: input.message.trim(),
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
 
     store.auditEvents.unshift({
       id: crypto.randomUUID(),
@@ -1233,6 +1988,19 @@ export async function requestPaymentInfoByAdmin(input: {
       newStatus: 'PENDING_PAYMENT',
       transactionReference: req.submittedUtr,
       reason: input.message.trim(),
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `payment.info_requested:${req.id}:${now}`,
+      aggregateType: 'PAYMENT',
+      aggregateId: req.id,
+      eventType: 'payment.info_requested',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        message: input.message.trim(),
+      },
       occurredAt: now,
     });
 
@@ -1303,9 +2071,26 @@ export async function recordCodDeliveryCollection(input: {
 
     order.codCollectedAtDeliveryInr = input.collectedAmountInr;
     order.codRemainingDueInr = 0;
+    order.amountPaidInr = order.codAdvancePaidInr + input.collectedAmountInr;
+    order.amountRemainingInr = 0;
     order.orderStatus = 'DELIVERED';
     order.paymentStatus = 'PAID';
     order.updatedAt = now;
+
+    appendOrderTimelineEvent(order, {
+      stage: 'COD_BALANCE_COLLECTED',
+      label: 'COD Balance Collected',
+      description: `Collected remaining ₹${input.collectedAmountInr.toLocaleString('en-IN')} at delivery.`,
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
+    appendOrderTimelineEvent(order, {
+      stage: 'DELIVERED',
+      label: 'Delivered',
+      description: `Order ${order.orderNumber} delivered and fully settled.`,
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
 
     store.ledger.push({
       id: crypto.randomUUID(),
@@ -1332,6 +2117,19 @@ export async function recordCodDeliveryCollection(input: {
       newStatus: 'DELIVERED/PAID',
       transactionReference: input.collectionRef?.trim() || null,
       reason: `Collected remaining ₹${input.collectedAmountInr} upon delivery.`,
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `order.delivered:${order.id}`,
+      aggregateType: 'ORDER',
+      aggregateId: order.id,
+      eventType: 'order.delivered',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        codCollectedAtDeliveryInr: input.collectedAmountInr,
+      },
       occurredAt: now,
     });
 
@@ -1367,15 +2165,36 @@ export async function handleOrderCancellationOrReturn(input: {
     }
 
     const now = new Date().toISOString();
+    const prevOrderStatus = order.orderStatus;
     const prevStatus = `${order.orderStatus}/${order.paymentStatus}`;
+    const wasPreDispatch =
+      prevOrderStatus === 'PENDING' ||
+      prevOrderStatus === 'CONFIRMED' ||
+      prevOrderStatus === 'PROCESSING' ||
+      prevOrderStatus === 'PACKED';
+
     order.orderStatus = input.outcome === 'RETURNED' ? 'RETURNED' : 'CANCELLED';
+
+    // Restore committed inventory ONLY when permitted (pre-dispatch cancellation, never already-shipped/delivered blindly)
+    if (
+      input.outcome === 'CANCELLED' &&
+      wasPreDispatch &&
+      order.inventoryCommittedAt &&
+      !order.inventoryRestoredAt
+    ) {
+      await restoreOrderInventoryOnce({
+        orderNumber: order.orderNumber,
+        items: order.items,
+        actorId: input.actorId,
+        reason: 'Restored inventory on pre-dispatch cancellation',
+      });
+      order.inventoryRestoredAt = now;
+    }
 
     const paidOnline =
       order.paymentMethod === 'COD_ADVANCE'
-        ? order.codAdvancePaidInr
-        : order.paymentStatus === 'PAID'
-        ? order.totalAmountInr
-        : 0;
+        ? order.codAdvancePaidInr + order.codCollectedAtDeliveryInr
+        : order.amountPaidInr;
 
     // Never silently forfeit an advance: mark REFUND_PENDING unless admin policy explicitly marked non-refundable for this scenario
     const refundable =
@@ -1383,7 +2202,7 @@ export async function handleOrderCancellationOrReturn(input: {
       store.codPolicy.advanceRefundable !== false;
 
     if (paidOnline > 0 && refundable) {
-      order.advanceRefundDueInr = paidOnline;
+      order.advanceRefundDueInr = Math.max(0, paidOnline - order.advanceRefundedInr);
       order.paymentStatus = 'REFUND_PENDING';
       store.ledger.push({
         id: crypto.randomUUID(),
@@ -1391,7 +2210,7 @@ export async function handleOrderCancellationOrReturn(input: {
         paymentRequestId: null,
         entryType: 'REFUND_DUE',
         direction: 'DEBIT',
-        amountInr: paidOnline,
+        amountInr: order.advanceRefundDueInr,
         utrReference: null,
         verificationSource: 'ADMIN_MANUAL',
         actorId: input.actorId,
@@ -1401,6 +2220,14 @@ export async function handleOrderCancellationOrReturn(input: {
     }
 
     order.updatedAt = now;
+    appendOrderTimelineEvent(order, {
+      stage: order.orderStatus === 'RETURNED' ? 'RETURNED' : 'CANCELLED',
+      label: order.orderStatus === 'RETURNED' ? 'Order Returned' : 'Order Cancelled',
+      description: input.reason.trim(),
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
+
     store.auditEvents.unshift({
       id: crypto.randomUUID(),
       orderId: order.id,
@@ -1412,6 +2239,20 @@ export async function handleOrderCancellationOrReturn(input: {
       newStatus: `${order.orderStatus}/${order.paymentStatus}`,
       transactionReference: null,
       reason: input.reason.trim(),
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `order.${order.orderStatus.toLowerCase()}:${order.id}:${now}`,
+      aggregateType: 'ORDER',
+      aggregateId: order.id,
+      eventType: order.orderStatus === 'RETURNED' ? 'order.returned' : 'order.cancelled',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        reason: input.reason.trim(),
+        refundDueInr: order.advanceRefundDueInr,
+      },
       occurredAt: now,
     });
 
@@ -1451,9 +2292,7 @@ export async function confirmRefundByAdmin(input: {
     const totalCollected =
       order.paymentMethod === 'COD_ADVANCE'
         ? order.codAdvancePaidInr + order.codCollectedAtDeliveryInr
-        : order.paymentStatus === 'PAID' || order.paymentStatus === 'REFUND_PENDING'
-        ? order.totalAmountInr
-        : 0;
+        : order.amountPaidInr;
 
     if (input.refundAmountInr <= 0 || order.advanceRefundedInr + input.refundAmountInr > totalCollected) {
       return {
@@ -1471,6 +2310,15 @@ export async function confirmRefundByAdmin(input: {
     order.paymentStatus =
       order.advanceRefundedInr >= totalCollected ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
     order.updatedAt = now;
+
+    appendOrderTimelineEvent(order, {
+      stage: 'REFUNDED',
+      label:
+        order.paymentStatus === 'REFUNDED' ? 'Refund Completed' : 'Partial Refund Completed',
+      description: `Refunded ₹${input.refundAmountInr.toLocaleString('en-IN')} (Ref: ${utr}).`,
+      actorRole: input.actorRole,
+      occurredAt: now,
+    });
 
     store.ledger.push({
       id: crypto.randomUUID(),
@@ -1497,6 +2345,20 @@ export async function confirmRefundByAdmin(input: {
       newStatus: order.paymentStatus,
       transactionReference: utr,
       reason: input.reason?.trim() || `Refunded ₹${input.refundAmountInr}`,
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `refund.completed:${order.id}:${utr}`,
+      aggregateType: 'ORDER',
+      aggregateId: order.id,
+      eventType: 'refund.completed',
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        refundAmountInr: input.refundAmountInr,
+        utr,
+      },
       occurredAt: now,
     });
 
@@ -1550,6 +2412,7 @@ export async function listAllAdminPaymentRecords() {
     paymentRequests: store.paymentRequests,
     ledger: store.ledger,
     auditEvents: store.auditEvents,
+    outboxEvents: store.outboxEvents,
     codPolicy: store.codPolicy,
     beneficiary: getPublicBeneficiarySummary(),
   }));
@@ -1647,7 +2510,7 @@ export async function updateOrderFulfilmentStatus(input: {
 
     if (
       order.paymentStatus !== 'PAID' &&
-      order.paymentStatus !== 'PARTIALLY_PAID'
+      !(order.paymentMethod === 'COD_ADVANCE' && order.paymentStatus === 'PARTIALLY_PAID' && order.codAdvancePaidInr > 0)
     ) {
       return {
         ok: false,
@@ -1659,6 +2522,7 @@ export async function updateOrderFulfilmentStatus(input: {
     }
 
     const prevStatus = order.orderStatus;
+    const now = new Date().toISOString();
     order.orderStatus = input.nextStatus;
     if (input.courierPartner?.trim()) {
       order.courierPartner = input.courierPartner.trim();
@@ -1666,7 +2530,34 @@ export async function updateOrderFulfilmentStatus(input: {
     if (input.trackingNumber?.trim()) {
       order.trackingNumber = input.trackingNumber.trim();
     }
-    order.updatedAt = new Date().toISOString();
+    order.updatedAt = now;
+
+    if (
+      input.nextStatus === 'PROCESSING' ||
+      input.nextStatus === 'PACKED' ||
+      input.nextStatus === 'SHIPPED' ||
+      input.nextStatus === 'OUT_FOR_DELIVERY' ||
+      input.nextStatus === 'DELIVERED' ||
+      input.nextStatus === 'CONFIRMED'
+    ) {
+      const stageMap: Record<string, OrderTimelineEvent['stage']> = {
+        CONFIRMED: 'ORDER_CONFIRMED',
+        PROCESSING: 'PROCESSING',
+        PACKED: 'PACKED',
+        SHIPPED: 'SHIPPED',
+        OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+        DELIVERED: 'DELIVERED',
+      };
+      appendOrderTimelineEvent(order, {
+        stage: stageMap[input.nextStatus],
+        label: input.nextStatus.replace(/_/g, ' '),
+        description: input.note?.trim() || `Order moved to ${input.nextStatus.replace(/_/g, ' ')}.`,
+        actorRole: input.actorRole,
+        occurredAt: now,
+        trackingNumber: order.trackingNumber ?? null,
+        courierPartner: order.courierPartner ?? null,
+      });
+    }
 
     store.auditEvents.unshift({
       id: crypto.randomUUID(),
@@ -1679,7 +2570,22 @@ export async function updateOrderFulfilmentStatus(input: {
       newStatus: order.orderStatus,
       transactionReference: order.trackingNumber ?? null,
       reason: input.note?.trim() || `Moved order to ${order.orderStatus}`,
-      occurredAt: order.updatedAt,
+      occurredAt: now,
+    });
+
+    emitOutboxEvent(store, {
+      eventKey: `order.${input.nextStatus.toLowerCase()}:${order.id}:${now}`,
+      aggregateType: 'ORDER',
+      aggregateId: order.id,
+      eventType: `order.${input.nextStatus.toLowerCase()}`,
+      payload: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+        courierPartner: order.courierPartner ?? null,
+        trackingNumber: order.trackingNumber ?? null,
+      },
+      occurredAt: now,
     });
 
     return { ok: true, order };

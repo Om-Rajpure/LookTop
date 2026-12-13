@@ -156,4 +156,16 @@ test('Migrations 006 and 007 define CMS product, inventory movement, store confi
   assert.ok(m007, 'Migration 007 file must exist');
   const sql7 = fs.readFileSync(m007, 'utf-8');
   assert.ok(sql7.includes('CREATE TABLE IF NOT EXISTS looktop_analytics_event'));
+
+  const m008 = [
+    path.join(__dirname, 'migrations', '008_looktop_order_sync_and_outbox.sql'),
+    path.join(__dirname, '..', '..', 'src', 'database', 'migrations', '008_looktop_order_sync_and_outbox.sql'),
+    path.resolve(process.cwd(), 'src', 'database', 'migrations', '008_looktop_order_sync_and_outbox.sql'),
+    path.resolve(process.cwd(), 'apps', 'backend', 'src', 'database', 'migrations', '008_looktop_order_sync_and_outbox.sql'),
+  ].find((p) => fs.existsSync(p));
+  assert.ok(m008, 'Migration 008 file must exist');
+  const sql8 = fs.readFileSync(m008, 'utf-8');
+  assert.ok(sql8.includes('CREATE TABLE IF NOT EXISTS looktop_payment_verification_idempotency'));
+  assert.ok(sql8.includes('amount_paid_inr'));
+  assert.ok(sql8.includes('inventory_committed_at'));
 });

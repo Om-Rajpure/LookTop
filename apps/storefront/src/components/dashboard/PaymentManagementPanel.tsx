@@ -57,6 +57,8 @@ export default function PaymentManagementPanel({
   const [verifySource, setVerifySource] = useState<
     'ADMIN_MANUAL' | 'STATEMENT_RECONCILIATION'
   >('ADMIN_MANUAL');
+  const [allowPartialVerify, setAllowPartialVerify] = useState(false);
+  const [actionInFlight, setActionInFlight] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [codCollectAmount, setCodCollectAmount] = useState('');
@@ -127,12 +129,21 @@ export default function PaymentManagementPanel({
     body: Record<string, unknown>,
     successText: string
   ) => {
+    if (actionInFlight) return;
+    setActionInFlight(true);
     setErrorMsg(null);
     setStatusMsg(null);
     try {
+      const idempKey =
+        typeof body.idempotency_key === 'string' && body.idempotency_key
+          ? body.idempotency_key
+          : `adm_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
       const res = await adminFetch(url, {
         method,
-        body: JSON.stringify(body),
+        headers: {
+          'Idempotency-Key': idempKey,
+        },
+        body: JSON.stringify({ ...body, idempotency_key: idempKey }),
       });
       const payload = await res.json();
       if (!res.ok) {
@@ -142,10 +153,12 @@ export default function PaymentManagementPanel({
         setErrorMsg(payload?.error?.message || 'Action failed.');
         return;
       }
-      setStatusMsg(successText);
+      setStatusMsg(payload?.message || successText);
       await loadPayments();
     } catch {
       setErrorMsg('Network error executing payment action.');
+    } finally {
+      setActionInFlight(false);
     }
   };
 
@@ -245,17 +258,19 @@ export default function PaymentManagementPanel({
                 {data.orders.map((order) => {
                   const req = data.paymentRequests.find((r) => r.orderId === order.id);
                   const received =
-                    order.paymentMethod === 'COD_ADVANCE'
+                    typeof order.amountPaidInr === 'number'
+                      ? order.amountPaidInr
+                      : order.paymentMethod === 'COD_ADVANCE'
                       ? order.codAdvancePaidInr + order.codCollectedAtDeliveryInr
                       : order.paymentStatus === 'PAID'
                       ? order.totalAmountInr
-                      : 0;
+                      : Number(req?.verifiedAmountInr ?? 0);
                   const remaining =
-                    order.paymentMethod === 'COD_ADVANCE'
+                    typeof order.amountRemainingInr === 'number'
+                      ? order.amountRemainingInr
+                      : order.paymentMethod === 'COD_ADVANCE'
                       ? order.codRemainingDueInr
-                      : order.paymentStatus === 'PAID'
-                      ? 0
-                      : order.totalAmountInr;
+                      : Math.max(0, order.totalAmountInr - received);
 
                   return (
                     <tr
@@ -321,8 +336,20 @@ export default function PaymentManagementPanel({
                           type="button"
                           onClick={() => {
                             setSelectedOrderId(order.id);
-                            setVerifyAmount(String(req?.expectedAmountInr ?? order.totalAmountInr));
-                            setVerifyUtr(req?.submittedUtr ?? '');
+                            const remainingOnReq = req
+                              ? Math.max(
+                                  0,
+                                  req.expectedAmountInr -
+                                    (req.status === 'PARTIALLY_PAID'
+                                      ? Number(req.verifiedAmountInr ?? 0)
+                                      : 0)
+                                )
+                              : order.totalAmountInr;
+                            setVerifyAmount(String(remainingOnReq));
+                            setVerifyUtr(
+                              req?.status === 'PARTIALLY_PAID' ? '' : (req?.submittedUtr ?? '')
+                            );
+                            setAllowPartialVerify(false);
                             setCodCollectAmount(String(order.codRemainingDueInr));
                             setRefundAmount(
                               String(order.advanceRefundDueInr || order.codAdvancePaidInr || 0)
@@ -352,7 +379,8 @@ export default function PaymentManagementPanel({
               </h3>
               <p className="text-xs text-stone-600">
                 Order Total: ₹{selectedOrder.totalAmountInr.toLocaleString('en-IN')} •
-                Expected Online: ₹{selectedPaymentReq.expectedAmountInr.toLocaleString('en-IN')}
+                Received: ₹{(selectedOrder.amountPaidInr ?? 0).toLocaleString('en-IN')} •
+                Remaining: ₹{(selectedOrder.amountRemainingInr ?? selectedOrder.totalAmountInr).toLocaleString('en-IN')}
                 {selectedOrder.paymentMethod === 'COD_ADVANCE' &&
                   ` • Advance Paid: ₹${selectedOrder.codAdvancePaidInr} • COD Due: ₹${selectedOrder.codRemainingDueInr.toLocaleString('en-IN')}`}
               </p>
@@ -416,8 +444,21 @@ export default function PaymentManagementPanel({
                   <option value="ADMIN_MANUAL">Manual Bank Verification</option>
                   <option value="STATEMENT_RECONCILIATION">Bank Statement Reconciliation</option>
                 </select>
+                <label className="flex items-center gap-2 text-[11px] text-stone-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={allowPartialVerify}
+                    onChange={(e) => setAllowPartialVerify(e.target.checked)}
+                    className="rounded border-stone-300 text-looktop-orange focus:ring-looktop-orange"
+                  />
+                  <span>
+                    Allow partial credit (keeps order PENDING until full ₹
+                    {selectedPaymentReq.expectedAmountInr.toLocaleString('en-IN')} is reconciled)
+                  </span>
+                </label>
                 <button
                   type="button"
+                  disabled={actionInFlight || selectedPaymentReq.status === 'PAID'}
                   onClick={() =>
                     runAction(
                       `/api/admin/looktop/payments/${selectedPaymentReq.id}/verify`,
@@ -426,13 +467,18 @@ export default function PaymentManagementPanel({
                         utr: verifyUtr,
                         amount_inr: Number(verifyAmount),
                         source: verifySource,
+                        allow_partial: allowPartialVerify,
                       },
                       `Payment verified for ${selectedOrder.orderNumber}.`
                     )
                   }
-                  className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Verify Payment
+                  {selectedPaymentReq.status === 'PAID'
+                    ? 'Payment Already Verified'
+                    : actionInFlight
+                    ? 'Verifying...'
+                    : 'Verify Payment'}
                 </button>
               </div>
 

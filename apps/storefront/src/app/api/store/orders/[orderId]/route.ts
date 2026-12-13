@@ -15,5 +15,7 @@ export async function GET(
     );
   }
 
-  return NextResponse.json(snapshot);
+  return NextResponse.json(snapshot, {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
