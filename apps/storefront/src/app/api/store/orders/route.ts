@@ -8,15 +8,17 @@ import {
   getVerifiedGuestTrackingPhone,
 } from '@/lib/guest-order-session';
 import {
-  isHttpsRequest,
-  parseCanonicalIndianMobile,
-  validateSameOriginMutation,
-} from '@/lib/security-utils';
-import {
   createOrderWithPaymentRequest,
   listAuthorizedOrdersForCaller,
   type ShippingAddressInput,
 } from '@/lib/payment-engine';
+import { checkSlidingWindowRateLimit } from '@/lib/rate-limit';
+import {
+  extractClientIp,
+  isHttpsRequest,
+  parseCanonicalIndianMobile,
+  validateSameOriginMutation,
+} from '@/lib/security-utils';
 
 export async function GET() {
   const [session, verifiedGuestPhone, guestOrderRefs] = await Promise.all([
@@ -68,6 +70,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: { code: originCheck.code, message: originCheck.message } },
       { status: 403 }
+    );
+  }
+
+  const rl = checkSlidingWindowRateLimit(
+    `create_order:${extractClientIp(request)}`,
+    20,
+    60 * 1000
+  );
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: { code: 'RATE_LIMITED', message: 'Too many order attempts. Please wait a minute.' } },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
     );
   }
 

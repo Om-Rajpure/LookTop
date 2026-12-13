@@ -89,9 +89,10 @@ export async function POST(request: Request) {
     );
   }
 
-  await fs.mkdir(MEDIA_DIR, { recursive: true });
+  const mediaDir = process.env.LOOKTOP_MEDIA_DIR?.trim() || MEDIA_DIR;
+  await fs.mkdir(mediaDir, { recursive: true });
   const safeName = `lt_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${detected.ext}`;
-  const targetPath = path.join(MEDIA_DIR, safeName);
+  const targetPath = path.join(/* webpackIgnore: true */ mediaDir, safeName);
   await fs.writeFile(targetPath, bytes);
 
   await recordAdminAuditEvent({

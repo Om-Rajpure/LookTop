@@ -22,6 +22,7 @@ import {
 } from '@/lib/payment-config';
 import { authorizeAdminRequest, recordAdminAuditEvent } from '@/lib/admin-auth';
 import type { AdminPermission, AdminRole } from '@/lib/admin-rbac';
+import { resolveConfiguredDataPath } from '@/lib/security-utils';
 
 export type VerificationSource =
   | 'WEBHOOK'
@@ -421,8 +422,9 @@ function hydrateStoreData(store: PaymentsStoreData): PaymentsStoreData {
 let writeQueue: Promise<void> = Promise.resolve();
 
 async function readStore(): Promise<PaymentsStoreData> {
+  const storeFile = resolveConfiguredDataPath('looktop-payments-store.json', STORE_FILE);
   try {
-    const raw = await fs.readFile(STORE_FILE, 'utf8');
+    const raw = await fs.readFile(storeFile, 'utf8');
     const parsed = JSON.parse(raw) as Partial<PaymentsStoreData>;
     return hydrateStoreData({
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -445,9 +447,10 @@ async function readStore(): Promise<PaymentsStoreData> {
 }
 
 async function writeStore(data: PaymentsStoreData): Promise<void> {
-  const tmpFile = `${STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
+  const storeFile = resolveConfiguredDataPath('looktop-payments-store.json', STORE_FILE);
+  const tmpFile = `${storeFile}.${process.pid}.${Date.now()}.tmp`;
   await fs.writeFile(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-  await fs.rename(tmpFile, STORE_FILE);
+  await fs.rename(tmpFile, storeFile);
 }
 
 async function withStoreLock<T>(fn: (store: PaymentsStoreData) => Promise<T>): Promise<T> {
@@ -1330,6 +1333,7 @@ export async function submitCustomerPaymentProof(input: {
   paymentRequestId: string;
   utr: string;
   screenshotDataUrl?: string | null;
+  callerAuth?: OrderAccessAuth;
 }) {
   const utr = normalizeUtr(input.utr || '');
   if (!isValidUtrFormat(utr)) {
@@ -1377,6 +1381,16 @@ export async function submitCustomerPaymentProof(input: {
         status: 404,
         code: 'ORDER_NOT_FOUND',
         message: 'Associated order not found.',
+      };
+    }
+
+    if (input.callerAuth && !isOrderAccessibleByCaller(order, input.callerAuth)) {
+      return {
+        ok: false as const,
+        status: 403,
+        code: 'UNAUTHORIZED_PAYMENT_SUBMISSION',
+        message:
+          'You are not authorized to submit payment proof for this order. Sign in or verify your mobile number on Track Order.',
       };
     }
 

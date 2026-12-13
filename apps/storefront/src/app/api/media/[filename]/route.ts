@@ -29,12 +29,21 @@ export async function GET(
   }
 
   try {
-    const filePath = path.join(MEDIA_DIR, safeName);
-    const bytes = await fs.readFile(filePath);
-    return new NextResponse(bytes, {
+    const mediaDir = process.env.LOOKTOP_MEDIA_DIR?.trim() || MEDIA_DIR;
+    const filePath = path.join(/* webpackIgnore: true */ mediaDir, safeName);
+    let bytes: Buffer;
+    try {
+      bytes = await fs.readFile(filePath);
+    } catch {
+      const fallbackPath = path.join(MEDIA_DIR, safeName);
+      bytes = await fs.readFile(fallbackPath);
+    }
+    return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
         'Content-Type': contentType,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'",
         'Cache-Control': 'public, max-age=31536000, immutable',
       },
     });
