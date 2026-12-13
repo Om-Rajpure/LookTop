@@ -33,6 +33,9 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     description: `${product.title} (${product.category}) — ₹${product.price.toLocaleString(
       'en-IN'
     )}. Curated owned inventory with India-wide delivery and 7-day returns.`,
+    alternates: {
+      canonical: `/products/${product.handle}`,
+    },
     openGraph: {
       title: `${product.title} | LookTop`,
       description: `${product.category} • ₹${product.price.toLocaleString('en-IN')}`,
@@ -59,14 +62,44 @@ export default async function SingleProductPage({
   const customerExperiences = getApprovedCustomerExperiences(product.id);
   const supportConfig = getSupportContactConfig();
 
+  const storeBaseUrl =
+    process.env.NEXT_PUBLIC_STORE_URL?.trim().replace(/\/+$/, '') || 'https://looktop.in';
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    image: product.gallery?.length ? product.gallery : [product.image],
+    description: `${product.title} (${product.category}) curated owned inventory by LookTop.`,
+    sku: product.variants?.[0]?.sku || product.id,
+    brand: { '@type': 'Brand', name: 'LookTop' },
+    offers: {
+      '@type': 'Offer',
+      url: `${storeBaseUrl}/products/${product.handle}`,
+      priceCurrency: 'INR',
+      price: product.price,
+      availability:
+        product.inStock && product.stockCount > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+    },
+  };
+
   return (
-    <ProductDetailClient
-      product={product}
-      categoryDefinition={categoryDefinition}
-      similarProducts={similarProducts}
-      customerExperiences={customerExperiences}
-      initialVariantId={resolvedSearchParams?.variant}
-      supportConfig={supportConfig}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productSchema).replace(/</g, '\\u003c'),
+        }}
+      />
+      <ProductDetailClient
+        product={product}
+        categoryDefinition={categoryDefinition}
+        similarProducts={similarProducts}
+        customerExperiences={customerExperiences}
+        initialVariantId={resolvedSearchParams?.variant}
+        supportConfig={supportConfig}
+      />
+    </>
   );
 }
