@@ -6,6 +6,7 @@ import path from 'node:path';
 import { CATEGORIES, POLICIES } from '@looktop/config';
 import { HERO_SLIDES, type HeroSlide } from '@/data/heroSlides';
 import { recordAdminAuditEvent } from '@/lib/admin-auth';
+import { resolveConfiguredDataPath } from '@/lib/security-utils';
 
 export interface PromoBannerConfig {
   enabled: boolean;
@@ -176,7 +177,8 @@ export function createDefaultStoreCmsConfig(): StoreCmsConfig {
 
 export function getStoreCmsConfigSync(): StoreCmsConfig {
   try {
-    const raw = fs.readFileSync(CMS_STORE_FILE, 'utf8');
+    const cmsFile = resolveConfiguredDataPath('looktop-cms-store.json', CMS_STORE_FILE);
+    const raw = fs.readFileSync(cmsFile, 'utf8');
     const parsed = JSON.parse(raw) as Partial<StoreCmsConfig>;
     const defaults = createDefaultStoreCmsConfig();
     return {
@@ -249,9 +251,10 @@ export async function updateStoreCmsConfig(
       updatedAt: new Date().toISOString(),
     };
 
-    const tmp = `${CMS_STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    const cmsFile = resolveConfiguredDataPath('looktop-cms-store.json', CMS_STORE_FILE);
+    const tmp = `${cmsFile}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fsp.writeFile(tmp, JSON.stringify(updated, null, 2), 'utf8');
-    await fsp.rename(tmp, CMS_STORE_FILE);
+    await fsp.rename(tmp, cmsFile);
 
     await recordAdminAuditEvent({
       actorStaffId: actor.staffId,

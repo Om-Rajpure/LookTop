@@ -6,6 +6,7 @@ import path from 'node:path';
 import { CATEGORIES } from '@looktop/config';
 import { FEATURED_PRODUCTS, type LookTopProduct, type ProductVariant } from '@/data/products';
 import { recordAdminAuditEvent } from '@/lib/admin-auth';
+import { resolveConfiguredDataPath } from '@/lib/security-utils';
 
 export type ProductPublishStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
@@ -135,7 +136,8 @@ function createInitialCatalogStore(): CatalogStoreData {
 
 function readCatalogStoreSync(): CatalogStoreData {
   try {
-    const raw = fs.readFileSync(CATALOG_STORE_FILE, 'utf8');
+    const file = resolveConfiguredDataPath('looktop-catalog-store.json', CATALOG_STORE_FILE);
+    const raw = fs.readFileSync(file, 'utf8');
     const parsed = JSON.parse(raw) as CatalogStoreData;
     if (Array.isArray(parsed.products) && parsed.products.length > 0) {
       return {
@@ -156,11 +158,12 @@ async function withCatalogLock<T>(
   fn: (store: CatalogStoreData) => Promise<T> | T
 ): Promise<T> {
   const next = catalogQueue.then(async () => {
+    const file = resolveConfiguredDataPath('looktop-catalog-store.json', CATALOG_STORE_FILE);
     const store = readCatalogStoreSync();
     const res = await fn(store);
-    const tmpFile = `${CATALOG_STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    const tmpFile = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fsp.writeFile(tmpFile, JSON.stringify(store, null, 2), 'utf8');
-    await fsp.rename(tmpFile, CATALOG_STORE_FILE);
+    await fsp.rename(tmpFile, file);
     return res;
   });
   catalogQueue = next.catch(() => undefined);
@@ -620,7 +623,8 @@ export async function updateCmsProduct(
 
 function productHasHistoricalOrders(productId: string): boolean {
   try {
-    const raw = fs.readFileSync(PAYMENTS_STORE_FILE, 'utf8');
+    const payFile = resolveConfiguredDataPath('looktop-payments-store.json', PAYMENTS_STORE_FILE);
+    const raw = fs.readFileSync(payFile, 'utf8');
     const data = JSON.parse(raw) as { orders?: Array<{ items?: Array<{ productId?: string }> }> };
     return (data.orders ?? []).some((ord) =>
       (ord.items ?? []).some((item) => item.productId === productId)

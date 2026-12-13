@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { getAllCatalogProductsSync } from '@/lib/catalog-store';
+import { resolveConfiguredDataPath } from '@/lib/security-utils';
 
 export interface StoredWishlistRecord {
   productId: string;
@@ -20,7 +21,8 @@ function getValidProductIds(): Set<string> {
 
 async function readStore(): Promise<Record<string, StoredWishlistRecord[]>> {
   try {
-    const raw = await fs.readFile(STORE_FILE, 'utf8');
+    const file = resolveConfiguredDataPath('looktop-customer-wishlists.json', STORE_FILE);
+    const raw = await fs.readFile(file, 'utf8');
     const parsed = JSON.parse(raw) as Record<string, StoredWishlistRecord[]>;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
@@ -29,7 +31,8 @@ async function readStore(): Promise<Record<string, StoredWishlistRecord[]>> {
 }
 
 async function writeStore(store: Record<string, StoredWishlistRecord[]>): Promise<void> {
-  await fs.writeFile(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  const file = resolveConfiguredDataPath('looktop-customer-wishlists.json', STORE_FILE);
+  await fs.writeFile(file, JSON.stringify(store, null, 2), 'utf8');
 }
 
 function normalizeRecords(records: StoredWishlistRecord[]): StoredWishlistRecord[] {

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { POLICIES } from '@looktop/config';
 import { validateCartItemsServerSide } from '@/lib/catalog';
 import { getAllCatalogProductsSync } from '@/lib/catalog-store';
+import { getActiveReservedStockSummary } from '@/lib/payment-engine';
+import { validateSameOriginMutation } from '@/lib/security-utils';
 
 const MEDUSA_BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
@@ -17,6 +19,14 @@ interface CheckoutIntentRequestBody {
 }
 
 export async function POST(request: Request) {
+  const originCheck = validateSameOriginMutation(request);
+  if (!originCheck.valid) {
+    return NextResponse.json(
+      { error: { code: originCheck.code, message: originCheck.message } },
+      { status: 403 }
+    );
+  }
+
   let body: CheckoutIntentRequestBody;
   try {
     body = (await request.json()) as CheckoutIntentRequestBody;
@@ -76,6 +86,27 @@ export async function POST(request: Request) {
       items: validation.items,
       source: 'server_validated',
     });
+  }
+
+  // On buy_now / checkout intent, verify stock against active in-flight reservations
+  const reservedSummary = await getActiveReservedStockSummary();
+  for (const item of validation.items) {
+    const reservedQty = reservedSummary[item.variantId] ?? 0;
+    const netAvailable = Math.max(0, item.availableStock - reservedQty);
+    if (item.quantity > netAvailable) {
+      return NextResponse.json(
+        {
+          error: {
+            code: 'INSUFFICIENT_AVAILABLE_STOCK',
+            message:
+              netAvailable === 0
+                ? `${item.title} (${item.variantTitle}) is currently held by another checkout in progress.`
+                : `Only ${netAvailable} unit(s) currently available for ${item.title} (${item.variantTitle}).`,
+          },
+        },
+        { status: 409 }
+      );
+    }
   }
 
   // For Buy It Now / Checkout Intent, forward reservation to Medusa backend if available

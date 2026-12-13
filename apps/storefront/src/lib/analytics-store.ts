@@ -6,6 +6,7 @@ import path from 'node:path';
 import { CATEGORIES } from '@looktop/config';
 import { getAllCatalogProductsSync } from '@/lib/catalog-store';
 import { listAllAdminPaymentRecords, type LookTopOrder } from '@/lib/payment-engine';
+import { resolveConfiguredDataPath } from '@/lib/security-utils';
 
 export type AnalyticsEventType =
   | 'homepage_viewed'
@@ -67,7 +68,8 @@ const ANALYTICS_STORE_FILE = path.join(os.tmpdir(), 'looktop-analytics-events.js
 
 function readAnalyticsSync(): AnalyticsStoreData {
   try {
-    const raw = fs.readFileSync(ANALYTICS_STORE_FILE, 'utf8');
+    const file = resolveConfiguredDataPath('looktop-analytics-events.json', ANALYTICS_STORE_FILE);
+    const raw = fs.readFileSync(file, 'utf8');
     const parsed = JSON.parse(raw) as AnalyticsStoreData;
     return {
       events: Array.isArray(parsed.events) ? parsed.events : [],
@@ -134,9 +136,10 @@ export async function recordAnalyticsEvent(input: {
       store.events = store.events.slice(0, 10000);
     }
 
-    const tmp = `${ANALYTICS_STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    const file = resolveConfiguredDataPath('looktop-analytics-events.json', ANALYTICS_STORE_FILE);
+    const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fsp.writeFile(tmp, JSON.stringify(store, null, 2), 'utf8');
-    await fsp.rename(tmp, ANALYTICS_STORE_FILE);
+    await fsp.rename(tmp, file);
     return { recorded: true, deduplicated: false };
   });
 

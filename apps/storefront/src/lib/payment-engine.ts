@@ -2873,6 +2873,26 @@ export async function updateOrderFulfilmentStatus(input: {
       };
     }
 
+    const FULFILMENT_ORDER: OrderStatus[] = [
+      'PENDING',
+      'CONFIRMED',
+      'PROCESSING',
+      'PACKED',
+      'SHIPPED',
+      'OUT_FOR_DELIVERY',
+      'DELIVERED',
+    ];
+    const currentIdx = FULFILMENT_ORDER.indexOf(order.orderStatus);
+    const nextIdx = FULFILMENT_ORDER.indexOf(input.nextStatus);
+    if (currentIdx !== -1 && nextIdx !== -1 && nextIdx < currentIdx) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'INVALID_STATUS_TRANSITION',
+        message: `Cannot revert order from ${order.orderStatus} back to ${input.nextStatus}.`,
+      };
+    }
+
     const prevStatus = order.orderStatus;
     const now = new Date().toISOString();
     order.orderStatus = input.nextStatus;
