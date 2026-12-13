@@ -45,14 +45,13 @@ import {
   X,
   LogOut,
   Lock,
-  Unlock,
   Search,
   ExternalLink,
   AlertCircle,
   Bell,
   Clock,
-  CheckCircle2,
   ArrowUpRight,
+  Crown,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -109,6 +108,12 @@ export default function AdminWorkspace({
   const [staff, setStaff] = useState<AdminSessionStaff>(initialStaff);
   const [activeNavId, setActiveNavId] = useState<string>('overview-dashboard');
   const [paymentsTab, setPaymentsTab] = useState<PaymentTabId>('all');
+  const [paymentsPayStatus, setPaymentsPayStatus] = useState<string>('ALL');
+  const [paymentsSort, setPaymentsSort] = useState<'newest' | 'oldest' | 'amount_desc'>('newest');
+  const [catalogueStatusFilter, setCatalogueStatusFilter] = useState<
+    'ALL' | 'PUBLISHED' | 'DRAFT' | 'ARCHIVED'
+  >('ALL');
+  const [filterSyncKey, setFilterSyncKey] = useState<number>(0);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     overview: true,
     catalogue: true,
@@ -185,6 +190,9 @@ export default function AdminWorkspace({
     const params = new URLSearchParams(window.location.search);
     const mod = params.get('module')?.trim() || '';
     const tabParam = params.get('tab')?.trim() as PaymentTabId | null;
+    const payStatusParam = params.get('payStatus')?.trim() || '';
+    const sortParam = params.get('sort')?.trim() || '';
+    const statusParam = params.get('status')?.trim() || '';
 
     const legacyPaymentTabMap: Record<string, PaymentTabId> = {
       'payments-overview': 'all',
@@ -202,6 +210,11 @@ export default function AdminWorkspace({
       const targetTab = legacyPaymentTabMap[mod];
       setActiveNavId('payments-management');
       setPaymentsTab(targetTab);
+      setPaymentsPayStatus(payStatusParam || 'ALL');
+      setPaymentsSort(
+        sortParam === 'oldest' || sortParam === 'amount_desc' ? sortParam : 'newest'
+      );
+      setFilterSyncKey((k) => k + 1);
       setOpenGroups((prev) => ({ ...prev, payments: true }));
       if (mod !== 'payments-management') {
         const nextUrl = `/admin?module=payments-management&tab=${targetTab}`;
@@ -215,6 +228,16 @@ export default function AdminWorkspace({
         const found = grp.items.find((i) => i.id === mod);
         if (found && roleHasAnyPermission(staff.activeRole, found.requiredPermissions)) {
           setActiveNavId(found.id);
+          if (
+            found.id === 'catalogue-products' &&
+            (statusParam === 'PUBLISHED' ||
+              statusParam === 'DRAFT' ||
+              statusParam === 'ARCHIVED' ||
+              statusParam === 'ALL')
+          ) {
+            setCatalogueStatusFilter(statusParam);
+            setFilterSyncKey((k) => k + 1);
+          }
           setOpenGroups((prev) => ({ ...prev, [grp.id]: true }));
           break;
         }
@@ -222,14 +245,29 @@ export default function AdminWorkspace({
     }
   }, [staff.activeRole]);
 
-  const syncUrlParams = (moduleId: string, tab?: PaymentTabId) => {
+  const syncUrlParams = (
+    moduleId: string,
+    tab?: PaymentTabId,
+    extra?: { payStatus?: string; sort?: string; status?: string }
+  ) => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams();
     if (moduleId !== 'overview-dashboard') {
       params.set('module', moduleId);
     }
-    if (moduleId === 'payments-management' && tab && tab !== 'all') {
-      params.set('tab', tab);
+    if (moduleId === 'payments-management') {
+      if (tab && tab !== 'all') {
+        params.set('tab', tab);
+      }
+      if (extra?.payStatus && extra.payStatus !== 'ALL') {
+        params.set('payStatus', extra.payStatus);
+      }
+      if (extra?.sort && extra.sort !== 'newest') {
+        params.set('sort', extra.sort);
+      }
+    }
+    if (moduleId === 'catalogue-products' && extra?.status && extra.status !== 'ALL') {
+      params.set('status', extra.status);
     }
     const qs = params.toString();
     window.history.replaceState(null, '', qs ? `/admin?${qs}` : '/admin');
@@ -240,12 +278,69 @@ export default function AdminWorkspace({
     if (itemId === 'payments-management') {
       const nextTab = tab ?? 'all';
       setPaymentsTab(nextTab);
+      setPaymentsPayStatus('ALL');
+      setPaymentsSort('newest');
+      setFilterSyncKey((k) => k + 1);
       syncUrlParams(itemId, nextTab);
+    } else if (itemId === 'catalogue-products') {
+      setCatalogueStatusFilter('ALL');
+      setFilterSyncKey((k) => k + 1);
+      syncUrlParams(itemId);
     } else {
       syncUrlParams(itemId);
     }
     setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
     setMobileNavOpen(false);
+  };
+
+  const canNavigateRevenueKpi =
+    Boolean(overview?.commerce) && roleHasPermission(staff.activeRole, 'payments:read');
+  const canNavigateOrdersKpi =
+    Boolean(overview?.commerce) && roleHasPermission(staff.activeRole, 'orders:read');
+  const canNavigatePendingKpi =
+    Boolean(overview?.commerce) && roleHasPermission(staff.activeRole, 'payments:read');
+  const canNavigateCatalogueKpi = roleHasPermission(staff.activeRole, 'catalog:read');
+
+  const openVerifiedRevenue = () => {
+    if (!canNavigateRevenueKpi) return;
+    setActiveNavId('payments-management');
+    setPaymentsTab('all');
+    setPaymentsPayStatus('VERIFIED_ONLY');
+    setPaymentsSort('newest');
+    setFilterSyncKey((k) => k + 1);
+    setOpenGroups((prev) => ({ ...prev, payments: true }));
+    setMobileNavOpen(false);
+    syncUrlParams('payments-management', 'all', {
+      payStatus: 'VERIFIED_ONLY',
+      sort: 'newest',
+    });
+  };
+
+  const openTotalOrders = () => {
+    if (!canNavigateOrdersKpi) return;
+    handleSelectNav('sales', 'sales-all');
+  };
+
+  const openPendingPaymentChecks = () => {
+    if (!canNavigatePendingKpi) return;
+    setActiveNavId('payments-management');
+    setPaymentsTab('verification');
+    setPaymentsPayStatus('ALL');
+    setPaymentsSort('oldest');
+    setFilterSyncKey((k) => k + 1);
+    setOpenGroups((prev) => ({ ...prev, payments: true }));
+    setMobileNavOpen(false);
+    syncUrlParams('payments-management', 'verification', { sort: 'oldest' });
+  };
+
+  const openLiveCatalogue = () => {
+    if (!canNavigateCatalogueKpi) return;
+    setActiveNavId('catalogue-products');
+    setCatalogueStatusFilter('PUBLISHED');
+    setFilterSyncKey((k) => k + 1);
+    setOpenGroups((prev) => ({ ...prev, catalogue: true }));
+    setMobileNavOpen(false);
+    syncUrlParams('catalogue-products', undefined, { status: 'PUBLISHED' });
   };
 
   const handleRoleSwitch = async (nextRole: AdminRole) => {
@@ -469,68 +564,26 @@ export default function AdminWorkspace({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-[#111114]/95 backdrop-blur-md border-b border-stone-800 px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+        {/* Mobile & Tablet Navigation Strip (hidden on desktop so layout starts cleanly) */}
+        <div className="lg:hidden sticky top-0 z-30 bg-[#111114]/95 backdrop-blur-md border-b border-stone-800 px-3 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open admin navigation"
               data-testid="admin-mobile-menu-btn"
-              className="lg:hidden p-2 rounded-xl bg-black border border-stone-800 text-white min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+              className="p-2 rounded-xl bg-black border border-stone-800 text-white min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-stone-400 font-bold truncate">
-                {activeNavMeta.group.label}
-              </p>
-              <h1 className="text-sm sm:text-base font-bold text-white truncate">
-                {activeNavMeta.item.label}
-              </h1>
-            </div>
+            <span className="text-sm font-bold text-white truncate">
+              {activeNavMeta.item.label}
+            </span>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Step-Up Indicator */}
-            <button
-              type="button"
-              onClick={() => setStepUpOpen(true)}
-              data-testid="admin-stepup-btn"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${
-                staff.stepUpActive
-                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-300'
-                  : 'bg-amber-950/50 border-amber-700/60 text-amber-300 hover:border-looktop-orange'
-              }`}
-            >
-              {staff.stepUpActive ? (
-                <Unlock className="w-3.5 h-3.5" />
-              ) : (
-                <Lock className="w-3.5 h-3.5" />
-              )}
-              <span>{staff.stepUpActive ? 'Step-Up Verified' : 'Verify Sensitive Ops'}</span>
-            </button>
-
-            {/* Role Switcher (Restricted to server-assigned roles) */}
-            <div className="flex items-center gap-1.5 bg-black border border-stone-800 rounded-xl sm:rounded-full px-2.5 sm:py-1">
-              <span className="text-[10px] text-stone-400 hidden md:inline">Role:</span>
-              <select
-                aria-label="Switch active staff role"
-                data-testid="admin-role-select"
-                value={staff.activeRole}
-                onChange={(e) => handleRoleSwitch(e.target.value as AdminRole)}
-                className="bg-transparent text-xs font-bold text-looktop-orange focus:outline-none cursor-pointer !min-h-[36px] sm:!min-h-0 py-1.5 sm:py-0 leading-normal"
-              >
-                {staff.assignedRoles.map((r) => (
-                  <option key={r} value={r} className="bg-[#111114] text-white">
-                    {ROLE_META[r].shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </header>
+          <span className="text-[11px] font-extrabold tracking-wide text-looktop-orange shrink-0">
+            LOOKTOP
+          </span>
+        </div>
 
         <main className="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
           {roleError && (
@@ -545,7 +598,7 @@ export default function AdminWorkspace({
             <div className="space-y-6">
               {/* Welcome Executive Banner */}
               <div className="bg-[#111114] border border-stone-800 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-3.5 min-w-0">
                   <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-looktop-orange shrink-0 bg-stone-900">
                     <Image
                       src="/images/extracted/avatar-om.png"
@@ -554,11 +607,11 @@ export default function AdminWorkspace({
                       className="object-cover"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-extrabold text-white">
+                      <h1 className="text-base sm:text-lg font-extrabold text-white">
                         Welcome, {staff.fullName}
-                      </h2>
+                      </h1>
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                           ROLE_META[staff.activeRole].badgeStyle
@@ -567,82 +620,197 @@ export default function AdminWorkspace({
                         {ROLE_META[staff.activeRole].label}
                       </span>
                     </div>
-                    <p className="text-xs text-stone-400 mt-0.5">
+                    <p className="text-xs text-stone-400 mt-0.5 break-words">
                       Signed in as <span className="font-mono text-stone-200">{staff.email}</span>{' '}
-                      • LookTop Command Center
+                      · LookTop Command Center
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/50 border border-emerald-700/60 text-emerald-300 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>HttpOnly + CSRF Active</span>
-                  </span>
+                {/* Role Switcher (interactive only when user holds multiple server-assigned roles) */}
+                <div className="flex items-center shrink-0">
+                  {staff.assignedRoles.length > 1 ? (
+                    <label className="inline-flex items-center gap-2 bg-black border border-stone-800 hover:border-looktop-orange/70 transition-colors rounded-xl px-3 min-h-[44px] sm:min-h-0 sm:py-2 cursor-pointer">
+                      <Crown className="w-4 h-4 text-looktop-orange shrink-0" />
+                      <select
+                        aria-label="Switch active staff role"
+                        data-testid="admin-role-select"
+                        value={staff.activeRole}
+                        onChange={(e) => handleRoleSwitch(e.target.value as AdminRole)}
+                        className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1 !min-h-0 h-auto py-0 leading-normal"
+                      >
+                        {staff.assignedRoles.map((r) => (
+                          <option key={r} value={r} className="bg-[#111114] text-white">
+                            {ROLE_META[r].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <div
+                      data-testid="admin-role-static"
+                      className="inline-flex items-center gap-2 bg-black border border-stone-800 rounded-xl px-3 min-h-[44px] sm:min-h-0 sm:py-2"
+                    >
+                      <Crown className="w-4 h-4 text-looktop-orange shrink-0" />
+                      <span className="text-xs font-bold text-white">
+                        {ROLE_META[staff.activeRole].label}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               {/* Authoritative Real Metrics (Zero Hardcoded Stats) */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div className="bg-[#111114] border border-stone-800 rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-stone-400">
-                    <span className="text-xs font-medium">Verified Revenue</span>
-                    <TrendingUp className="w-4 h-4 text-looktop-orange" />
+                {canNavigateRevenueKpi ? (
+                  <button
+                    type="button"
+                    data-testid="dashboard-kpi-revenue"
+                    onClick={openVerifiedRevenue}
+                    aria-label="Verified Revenue — Open verified payments list"
+                    className="group text-left bg-[#111114] border border-stone-800 hover:border-looktop-orange hover:-translate-y-0.5 rounded-2xl p-4 space-y-1.5 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-looktop-orange"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Verified Revenue</span>
+                      <div className="flex items-center gap-1">
+                        <TrendingUp className="w-4 h-4 text-looktop-orange" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-looktop-orange transition-colors" />
+                      </div>
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-white">
+                      {`₹${overview!.commerce!.verifiedRevenueInr.toLocaleString('en-IN')}`}
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      Confirmed credits &amp; COD advances only
+                    </p>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="dashboard-kpi-revenue-restricted"
+                    className="bg-[#111114] border border-stone-800/70 rounded-2xl p-4 space-y-1.5 opacity-75"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Verified Revenue</span>
+                      <TrendingUp className="w-4 h-4 text-stone-500" />
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-stone-400">Restricted</p>
+                    <p className="text-[11px] text-stone-500">
+                      Confirmed credits &amp; COD advances only
+                    </p>
                   </div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-white">
-                    {overview?.commerce
-                      ? `₹${overview.commerce.verifiedRevenueInr.toLocaleString('en-IN')}`
-                      : 'Restricted'}
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    Confirmed credits &amp; COD advances only
-                  </p>
-                </div>
+                )}
 
-                <div className="bg-[#111114] border border-stone-800 rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-stone-400">
-                    <span className="text-xs font-medium">Total Orders</span>
-                    <ShoppingBag className="w-4 h-4 text-looktop-orange" />
+                {canNavigateOrdersKpi ? (
+                  <button
+                    type="button"
+                    data-testid="dashboard-kpi-orders"
+                    onClick={openTotalOrders}
+                    aria-label="Total Orders — Open all customer orders"
+                    className="group text-left bg-[#111114] border border-stone-800 hover:border-looktop-orange hover:-translate-y-0.5 rounded-2xl p-4 space-y-1.5 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-looktop-orange"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Total Orders</span>
+                      <div className="flex items-center gap-1">
+                        <ShoppingBag className="w-4 h-4 text-looktop-orange" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-looktop-orange transition-colors" />
+                      </div>
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-white">
+                      {overview!.commerce!.totalOrders}
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      {`${overview!.commerce!.pendingOrdersCount} awaiting fulfilment`}
+                    </p>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="dashboard-kpi-orders-restricted"
+                    className="bg-[#111114] border border-stone-800/70 rounded-2xl p-4 space-y-1.5 opacity-75"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Total Orders</span>
+                      <ShoppingBag className="w-4 h-4 text-stone-500" />
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-stone-400">Restricted</p>
+                    <p className="text-[11px] text-stone-500">Role limited</p>
                   </div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-white">
-                    {overview?.commerce ? overview.commerce.totalOrders : 'Restricted'}
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    {overview?.commerce
-                      ? `${overview.commerce.pendingOrdersCount} awaiting fulfilment`
-                      : 'Role limited'}
-                  </p>
-                </div>
+                )}
 
-                <div className="bg-[#111114] border border-stone-800 rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-stone-400">
-                    <span className="text-xs font-medium">Pending Payment Checks</span>
-                    <Clock className="w-4 h-4 text-looktop-orange" />
+                {canNavigatePendingKpi ? (
+                  <button
+                    type="button"
+                    data-testid="dashboard-kpi-pending"
+                    onClick={openPendingPaymentChecks}
+                    aria-label="Pending Payment Checks — Open payment verification queue"
+                    className="group text-left bg-[#111114] border border-stone-800 hover:border-looktop-orange hover:-translate-y-0.5 rounded-2xl p-4 space-y-1.5 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-looktop-orange"
+                  >
+                    <div className="flex items-start justify-between gap-2 text-stone-400">
+                      <span className="text-xs font-medium">Pending Payment Checks</span>
+                      <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                        <Clock className="w-4 h-4 text-looktop-orange" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-looktop-orange transition-colors" />
+                      </div>
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-white">
+                      {overview!.commerce!.pendingVerificationCount}
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      UTRs in UNDER_VERIFICATION queue
+                    </p>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="dashboard-kpi-pending-restricted"
+                    className="bg-[#111114] border border-stone-800/70 rounded-2xl p-4 space-y-1.5 opacity-75"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Pending Payment Checks</span>
+                      <Clock className="w-4 h-4 text-stone-500" />
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-stone-400">Restricted</p>
+                    <p className="text-[11px] text-stone-500">
+                      UTRs in UNDER_VERIFICATION queue
+                    </p>
                   </div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-white">
-                    {overview?.commerce
-                      ? overview.commerce.pendingVerificationCount
-                      : 'Restricted'}
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    UTRs in UNDER_VERIFICATION queue
-                  </p>
-                </div>
+                )}
 
-                <div className="bg-[#111114] border border-stone-800 rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-stone-400">
-                    <span className="text-xs font-medium">Live Catalogue</span>
-                    <Boxes className="w-4 h-4 text-looktop-orange" />
+                {canNavigateCatalogueKpi ? (
+                  <button
+                    type="button"
+                    data-testid="dashboard-kpi-catalogue"
+                    onClick={openLiveCatalogue}
+                    aria-label="Live Catalogue — Open published products catalogue"
+                    className="group text-left bg-[#111114] border border-stone-800 hover:border-looktop-orange hover:-translate-y-0.5 rounded-2xl p-4 space-y-1.5 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-looktop-orange"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Live Catalogue</span>
+                      <div className="flex items-center gap-1">
+                        <Boxes className="w-4 h-4 text-looktop-orange" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-looktop-orange transition-colors" />
+                      </div>
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-white">
+                      {overview?.catalog.totalProducts ?? '—'}
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      {overview
+                        ? `${overview.catalog.totalVariants} SKUs across ${overview.catalog.totalCategories} categories`
+                        : 'Loading catalog...'}
+                    </p>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="dashboard-kpi-catalogue-restricted"
+                    className="bg-[#111114] border border-stone-800/70 rounded-2xl p-4 space-y-1.5 opacity-75"
+                  >
+                    <div className="flex items-center justify-between text-stone-400">
+                      <span className="text-xs font-medium">Live Catalogue</span>
+                      <Boxes className="w-4 h-4 text-stone-500" />
+                    </div>
+                    <p className="text-xl sm:text-2xl font-extrabold text-stone-400">Restricted</p>
+                    <p className="text-[11px] text-stone-500">Role limited</p>
                   </div>
-                  <p className="text-xl sm:text-2xl font-extrabold text-white">
-                    {overview?.catalog.totalProducts ?? '—'}
-                  </p>
-                  <p className="text-[11px] text-stone-500">
-                    {overview
-                      ? `${overview.catalog.totalVariants} SKUs across ${overview.catalog.totalCategories} categories`
-                      : 'Loading catalog...'}
-                  </p>
-                </div>
+                )}
               </div>
 
               {/* 5-Role Overview & Quick Actions */}
@@ -835,8 +1003,13 @@ export default function AdminWorkspace({
               staffEmail={staff.email}
               staffRole={staff.activeRole}
               initialTab={paymentsTab}
+              initialPaymentStatus={paymentsPayStatus}
+              initialSortBy={paymentsSort}
+              filterSyncKey={filterSyncKey}
               onTabChange={(tab) => {
                 setPaymentsTab(tab);
+                setPaymentsPayStatus('ALL');
+                setPaymentsSort(tab === 'verification' ? 'oldest' : 'newest');
                 syncUrlParams('payments-management', tab);
               }}
               onRequireStepUp={() => setStepUpOpen(true)}
@@ -888,6 +1061,8 @@ export default function AdminWorkspace({
               }
               canWrite={roleHasPermission(staff.activeRole, 'catalog:write')}
               canDelete={roleHasPermission(staff.activeRole, 'catalog:delete')}
+              initialStatusFilter={catalogueStatusFilter}
+              filterSyncKey={filterSyncKey}
               onModeChange={(nextId) => setActiveNavId(nextId)}
               onCatalogMutated={loadOverview}
             />

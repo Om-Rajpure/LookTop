@@ -58,6 +58,9 @@ interface PaymentManagementPanelProps {
   staffEmail: string;
   staffRole: AdminRole;
   initialTab?: PaymentTabId;
+  initialPaymentStatus?: string;
+  initialSortBy?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc';
+  filterSyncKey?: number;
   onTabChange?: (tab: PaymentTabId) => void;
   onRequireStepUp?: () => void;
   onPaymentsUpdated?: () => void;
@@ -108,6 +111,9 @@ export default function PaymentManagementPanel({
   staffEmail,
   staffRole,
   initialTab = 'all',
+  initialPaymentStatus = 'ALL',
+  initialSortBy = 'newest',
+  filterSyncKey = 0,
   onTabChange,
   onRequireStepUp,
   onPaymentsUpdated,
@@ -125,9 +131,9 @@ export default function PaymentManagementPanel({
   const [dateRangePreset, setDateRangePreset] = useState<'all' | 'today' | '7d' | '30d' | 'custom'>('all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('ALL');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>(initialPaymentStatus);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc'>('newest');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc'>(initialSortBy);
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
@@ -162,8 +168,10 @@ export default function PaymentManagementPanel({
 
   useEffect(() => {
     setActiveTab(initialTab);
+    setPaymentStatusFilter(initialPaymentStatus);
+    setSortBy(initialSortBy);
     setPage(1);
-  }, [initialTab]);
+  }, [initialTab, initialPaymentStatus, initialSortBy, filterSyncKey]);
 
   // Role permissions enforced consistently with backend
   const canAccessPayments = roleHasPermission(staffRole, 'payments:read');
@@ -1310,6 +1318,11 @@ export default function PaymentManagementPanel({
                             <p className="text-[10px] text-stone-500">
                               {req?.verificationSource || 'Awaiting verification'}
                             </p>
+                            {order.paymentConfirmedAt && (
+                              <p className="text-[10px] text-emerald-400 font-mono">
+                                Verified: {new Date(order.paymentConfirmedAt).toLocaleString('en-IN')}
+                              </p>
+                            )}
                           </td>
                           <td className="p-3">
                             <span className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold ${paymentStatusBadgeClass(order.paymentStatus)}`}>

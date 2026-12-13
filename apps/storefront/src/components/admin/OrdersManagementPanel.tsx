@@ -76,26 +76,28 @@ export default function OrdersManagementPanel({
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((ord) => {
-      if (statusFilter === 'RETURNS') {
-        const isRet =
-          ord.orderStatus === 'RETURNED' ||
-          ord.paymentStatus === 'REFUND_PENDING' ||
-          ord.paymentStatus === 'PARTIALLY_REFUNDED' ||
-          ord.paymentStatus === 'REFUNDED';
-        if (!isRet) return false;
-      } else if (statusFilter !== 'ALL' && ord.orderStatus !== statusFilter) {
-        return false;
-      }
-      if (q) {
-        return (
-          ord.orderNumber.toLowerCase().includes(q) ||
-          ord.customerName.toLowerCase().includes(q) ||
-          ord.customerPhone.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
+    return orders
+      .filter((ord) => {
+        if (statusFilter === 'RETURNS') {
+          const isRet =
+            ord.orderStatus === 'RETURNED' ||
+            ord.paymentStatus === 'REFUND_PENDING' ||
+            ord.paymentStatus === 'PARTIALLY_REFUNDED' ||
+            ord.paymentStatus === 'REFUNDED';
+          if (!isRet) return false;
+        } else if (statusFilter !== 'ALL' && ord.orderStatus !== statusFilter) {
+          return false;
+        }
+        if (q) {
+          return (
+            ord.orderNumber.toLowerCase().includes(q) ||
+            ord.customerName.toLowerCase().includes(q) ||
+            ord.customerPhone.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }, [orders, statusFilter, searchQuery]);
 
   const selectedOrder = orders.find((o) => o.id === selectedOrderId) ?? null;

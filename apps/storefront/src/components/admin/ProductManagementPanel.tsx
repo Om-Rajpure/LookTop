@@ -43,6 +43,8 @@ interface ProductManagementPanelProps {
   mode: 'list' | 'create' | 'categories' | 'collections' | 'reviews';
   canWrite: boolean;
   canDelete: boolean;
+  initialStatusFilter?: 'ALL' | 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
+  filterSyncKey?: number;
   onModeChange: (nextNavId: string) => void;
   onCatalogMutated?: () => void;
 }
@@ -186,6 +188,8 @@ export default function ProductManagementPanel({
   mode,
   canWrite,
   canDelete,
+  initialStatusFilter,
+  filterSyncKey,
   onModeChange,
   onCatalogMutated,
 }: ProductManagementPanelProps) {
@@ -198,7 +202,14 @@ export default function ProductManagementPanel({
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter ?? 'ALL');
+
+  useEffect(() => {
+    if (initialStatusFilter) {
+      setStatusFilter(initialStatusFilter);
+      setCurrentPage(1);
+    }
+  }, [initialStatusFilter, filterSyncKey]);
   const [stockFilter, setStockFilter] = useState('ALL');
   const [sortField, setSortField] = useState<'updatedAt' | 'priceAsc' | 'priceDesc' | 'stockAsc' | 'title'>('updatedAt');
   const [currentPage, setCurrentPage] = useState(1);
